@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen recipe box</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#a8500f">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: enamelware kitchen. Home is a 2x2 of large colored tiles; lists and recipes are one calm column. */
+:root{
+  --ground:#eef2f4; --surface:#ffffff; --ink:#15233b; --muted:#566279; --rim:#1f3f8f; --line:#d3dbe4;
+  --snacks:#c93a2b; --meals:#1f6b4a; --baking:#f2b830; --drinks:#1d6f96; --breakfast:#a8500f;
+  --on-dark:#ffffff; --on-baking:#2b1f00;
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:"Figtree",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0f1522; --surface:#1a2233; --ink:#edf1f8; --muted:#a6b1c6; --rim:#8fabf0; --line:#2e3950; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --ground:#0f1522; --surface:#1a2233; --ink:#edf1f8; --muted:#a6b1c6; --rim:#8fabf0; --line:#2e3950; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 16px/1.55 var(--body)}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}
+h1,h2,h3{font-family:var(--display);line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.2rem,7vw,3.6rem);font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.35rem;font-weight:800;margin:32px 0 12px}
+h3{font-size:1.2rem;font-weight:600}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--rim)}
+:focus-visible{outline:3px solid var(--rim);outline-offset:3px}
+.lede{color:var(--muted);margin:8px 0 20px}
+.search{width:100%;padding:12px 18px;border-radius:999px;border:2px solid var(--line);background:var(--surface);margin-bottom:20px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:14px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:20px;min-height:200px;padding:20px;text-align:left;text-decoration:none;
+  background:var(--c);color:var(--on);border-radius:28px;border:5px solid var(--surface);box-shadow:0 0 0 3px var(--rim);transition:transform .15s}
+.tile:hover{transform:translateY(-4px)}
+.tile svg{width:76px;height:76px;align-self:flex-end}
+.tile strong{display:block;font:800 clamp(1.6rem,6vw,2.4rem)/1 var(--display)}
+.breakfast{--c:var(--breakfast);--on:var(--on-dark)}
+.snacks{--c:var(--snacks);--on:var(--on-dark)} .meals{--c:var(--meals);--on:var(--on-dark)}
+.baking{--c:var(--baking);--on:var(--on-baking)} .drinks{--c:var(--drinks);--on:var(--on-dark)}
+.home{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;margin-bottom:16px;border-radius:50%;border:2px solid var(--rim);background:var(--surface);color:var(--rim)}
+.home svg{width:24px;height:24px}
+.back{display:inline-block;margin-bottom:16px;font-weight:600;text-decoration:none}
+.banner{background:var(--c);color:var(--on);border-radius:24px;padding:24px}
+.banner p{margin:8px 0 0;font-weight:500}
+.list{display:grid;gap:10px;margin-top:20px;padding:0;list-style:none}
+.list li{display:flex;align-items:center;background:var(--surface);border-radius:14px;border-left:8px solid var(--c)}
+.list a{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 8px 16px 18px;color:var(--ink);text-decoration:none}
+.save{display:flex;align-items:center;gap:8px;padding:14px;font-weight:600;cursor:pointer}
+.save input{width:20px;height:20px;margin:0;accent-color:var(--rim)}
+.remove{margin-right:10px;padding:8px 14px;border:2px solid var(--line);border-radius:999px;background:none}
+.save-row{display:flex;justify-content:flex-end}
+.saved{--c:#6d3b8e;--on:#fff}
+.list a:hover h3{text-decoration:underline}
+.list small{display:block;color:var(--muted);font-size:.9rem}
+.time{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.filter{position:relative;display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.toggle{padding:8px 18px;border-radius:999px;border:2px solid var(--rim);background:var(--surface);font-weight:600}
+.menu button.clear{display:block;width:100%;padding:8px 12px;margin-bottom:6px;border:2px solid var(--line);border-radius:10px;background:none;font-weight:600}
+.menu button.clear:disabled{opacity:.4;cursor:default}
+.menu button.group{display:block;width:100%;text-align:left;border:0;background:none;border-radius:10px;padding:10px 12px;font-weight:600}
+.menu button.group[aria-expanded="true"]{color:var(--rim)}
+.sub{margin-left:10px;border-left:2px solid var(--line);padding-left:4px}
+.menu{max-height:65vh;overflow-y:auto;position:absolute;top:calc(100% + 6px);right:0;z-index:2;width:240px;padding:8px;background:var(--surface);border:2px solid var(--rim);border-radius:16px;box-shadow:0 8px 24px #0003}
+.menu p{margin:6px 8px 2px;font-size:.8rem;color:var(--muted)}
+.option{display:flex;gap:4px}
+.option button{border:0;background:none;border-radius:10px;padding:9px 12px}
+.pick{flex:1;text-align:left}
+.pick[aria-pressed="true"]{background:var(--ground);font-weight:600}
+.drop:disabled{opacity:.25;cursor:default}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{padding:2px 10px;border-radius:999px;font-size:.82rem;font-weight:600;background:var(--surface);color:var(--ink);border:2px solid var(--line)}
+.tag.easy{border-color:#2e9e62}.tag.medium{border-color:#d99a12}.tag.hard{border-color:#d0432f}
+.people{display:block;font-weight:400;font-size:.9rem;color:var(--muted)}
+.servings button{flex:none}
+.servings{display:flex;align-items:center;gap:12px;margin-top:20px;font-weight:600}
+.servings button{width:42px;height:42px;border-radius:50%;border:2px solid var(--rim);background:var(--surface);font-size:1.3rem;line-height:1}
+.servings button:disabled{opacity:.35;cursor:default}
+.servings output{min-width:7.5em;text-align:center;font-variant-numeric:tabular-nums}
+.checks{list-style:none;padding:0;margin:0;background:var(--surface);border-radius:16px}
+.checks li+li{border-top:1px solid var(--line)}
+.checks li>div{display:flex;gap:14px;padding:13px 18px}
+.num{font:800 1.1rem var(--display);color:var(--rim);min-width:1.4em}
+.facts{margin-top:20px;padding:16px 18px;background:var(--surface);border-radius:16px}
+.facts p{margin:4px 0 0}.facts dl{margin:10px 0 0}.facts dl div{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.facts dd{margin:0;font-weight:600}
+.banner .pair{margin-top:12px}.pair a{color:inherit;font-weight:700;text-decoration:underline}
+.tip{margin-top:24px;padding:16px 18px;border:2px dashed var(--line);border-radius:16px}
+.alts{margin-top:20px}.alts ul{margin:8px 0 0;padding-left:20px}.alts li{margin:6px 0}
+@media@media (max-width:460px){.tile{min-height:165px;padding:14px;border-radius:22px}.tile svg{width:56px;height:56px}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{transform:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const CATS = {
+  snacks:{name:"Snacks",blurb:"Quick bites and things to share",icon:'<path d="M32 56C22 52 10 38 11 27c1-9 12-11 21-6 9-5 20-3 21 6 1 11-11 25-21 29Z"/><path d="M32 21l-11-8 9 1 2-8 2 8 9-1Z"/><path d="M22 30v1M32 34v1M42 30v1M27 43v1M37 43v1"/>'},
+  meals:{name:"Cooked Meals",blurb:"Breakfast, lunch and dinner",icon:'<path d="M12 28h40v18a8 8 0 0 1-8 8H20a8 8 0 0 1-8-8ZM6 28h52M26 21h12M24 14c-3-4 3-5 0-9M40 14c-3-4 3-5 0-9"/>'},
+  baking:{name:"Baking",blurb:"Wholesome muffins, bars and bread",icon:'<path d="M14 36h36l-5 20H19ZM14 36c-8-2-6-14 4-14 0-14 28-14 28 0 10 0 12 12 4 14M25 37l2 18M39 37l-2 18"/>'},
+  drinks:{name:"Drinks",blurb:"Hot, cold and blended",icon:'<path d="M15 18h34l-5 40H20ZM17 32h30M32 32l8-28h10"/>'},
+  breakfast:{name:"Breakfasts",blurb:"A healthy start to the day",icon:'<circle cx="32" cy="38" r="12"/><path d="M6 50h52M32 14v7M11 24l6 6M53 24l-6 6M8 40h7M49 40h7"/>'}
+};
+// Ingredient = [quantity, unit and name]; quantity 0 means "to taste" and is not scaled.
+const R = (id,cat,name,note,mins,serves,unit,level,focus,ing,steps,tip)=>({id,cat,name,note,mins,serves,unit,level,focus,ing,steps,tip});
+const RECIPES = [
+// R(id, box, name, note, minutes, servings, unit, difficulty, main nutrient or food group, ingredients, steps, tip)
+R("yogurtbark","snacks","Frozen yogurt berry bark","Snappy and cool",130,6,"servings","Easy","Calcium",
+[[2,"cup{s} plain Greek yogurt"],[1,"tbsp honey"],[1,"cup{s} mixed berries"],[2,"tbsp pumpkin seeds"]],
+["Line a flat tray with parchment paper and make sure it fits level in your freezer.","In a bowl, stir the honey into the yogurt until no streaks remain.","Spread the yogurt on the tray with the back of a spoon into an even layer about the thickness of a pencil.","While the yogurt is still soft, scatter the berries and then the pumpkin seeds over it, pressing them in lightly.","Slide the tray into the freezer and leave at least 2 hours, until completely hard.","Lift the parchment onto a board, break the bark into pieces and return any you aren't eating to the freezer."],"Eat straight from the freezer, as it softens fast."),
+R("edamame","snacks","Sesame garlic edamame","Warm and savory",10,3,"servings","Easy","Plant protein",
+[[3,"cup{s} edamame in pods, frozen"],[2,"tsp sesame oil"],[1,"garlic clove{s}, grated"],[1,"tbsp low-sodium soy sauce"],[1,"tsp sesame seeds"]],
+["Bring a pot of salted water to a rolling boil.","Add the frozen pods and boil 5 minutes, until the beans inside are tender.","While they boil, grate the garlic.","Drain the edamame well and shake off extra water.","Return the empty pot to low heat, add the sesame oil and garlic, and stir for 30 seconds until fragrant but not browned.","Tip in the edamame and soy sauce and toss until every pod is coated.","Move to a bowl and sprinkle with sesame seeds."],"Eat the beans and discard the pods."),
+R("applebites","snacks","Apple almond butter rounds","Crisp, sweet and nutty",5,2,"servings","Easy","Fiber",
+[[2,"apple{s}"],[3,"tbsp almond butter"],[2,"tbsp rolled oats"],[1,"tbsp raisins"],[0,"Cinnamon"]],
+["Wash and dry the apples.","Push out the cores with a corer or small knife, keeping the apples whole.","Lay each apple on its side and slice into rings about as thick as your finger.","Pat the rings dry with a towel so the almond butter sticks.","Spread a thin layer of almond butter on one side of each ring.","Sprinkle the oats on first, then the raisins, then a light dusting of cinnamon.","Serve right away while the apple is crisp."],"A squeeze of lemon stops the slices browning."),
+R("hummus","snacks","Hummus with veggie sticks","Creamy dip, crunchy dippers",15,4,"servings","Easy","Vegetables",
+[[1,"can{s} (15 oz) chickpeas, drained"],[3,"tbsp tahini"],[1,"lemon{s}, juiced"],[1,"garlic clove{s}"],[3,"tbsp cold water"],[4,"cup{s} carrot, cucumber and pepper sticks"],[0,"Salt"]],
+["Drain and rinse the chickpeas.","Put the tahini and lemon juice in a food processor first and blend for 1 minute, until pale and thick.","Add the garlic and salt and blend 30 seconds more.","Add half the chickpeas, blend 1 minute, scrape down the sides, then add the rest and blend again.","With the motor running, pour in the cold water a spoonful at a time until the hummus is smooth and light.","While it rests, cut the carrot, cucumber and pepper into finger-length sticks.","Spoon the hummus into a bowl and arrange the vegetables around it."],"Blend longer than you think for a silky dip."),
+R("trailmix","snacks","Walnut seed trail mix","Pocket-sized energy",5,8,"servings","Easy","Healthy fats",
+[[1,"cup{s} walnuts"],[.5,"cup{s} almonds"],[.5,"cup{s} pumpkin seeds"],[.5,"cup{s} dried cranberries"],[2,"tbsp dark chocolate chips"]],
+["Set out a large dry bowl.","Add the walnuts and almonds first, breaking any very large pieces in half.","Stir in the pumpkin seeds.","Add the dried cranberries and chocolate chips last so they spread evenly.","Toss gently with a spoon from the bottom up.","Divide into small jars or bags and store somewhere cool."],"A serving is a small handful."),
+R("kale","snacks","Crispy kale chips","Light and crackly",30,2,"servings","Medium","Vitamin K",
+[[1,"bunch{es} kale"],[1,"tbsp olive oil"],[.25,"tsp salt"],[1,"tbsp nutritional yeast"]],
+["Heat the oven to 300°F (150°C) and line two trays with parchment.","Wash the kale, then strip the leaves from the tough stems.","Tear the leaves into bite-size pieces and dry them completely with a towel or salad spinner.","Put the kale in a large bowl, drizzle with the oil and massage with your hands for 1 minute until glossy.","Spread in a single layer, leaving space between pieces.","Bake 10 minutes, turn the trays around, then bake 8 to 12 minutes more, until crisp but still green.","Sprinkle with salt and nutritional yeast while warm, then cool on the tray to finish crisping."],"Crowded or damp leaves steam instead of crisping."),
+R("summerrolls","snacks","Fresh summer rolls","Rainbow vegetables in rice paper",35,4,"servings","Hard","Vitamin A",
+[[8,"rice paper sheets"],[2,"carrot{s}, in thin strips"],[1,"cucumber{s}, in thin strips"],[1,"mango{es}, sliced"],[1,"cup{s} shredded red cabbage"],[0,"Mint, and peanut or soy dipping sauce"]],
+["Cut the carrots, cucumber and mango into thin strips and shred the cabbage.","Arrange each filling in its own pile, with the mint and dipping sauce nearby.","Fill a wide shallow dish with warm water and set a damp board beside it.","Dip one rice paper sheet for about 5 seconds, then lay it flat; it will keep softening.","Put a few mint leaves in the lower third, then small bundles of carrot, cucumber, mango and cabbage.","Lift the bottom edge over the filling, fold in both sides and roll up snugly.","Repeat with the rest, keeping the finished rolls apart under a damp towel.","Serve with the dipping sauce."],"The paper keeps softening, so don’t over-soak it."),
+
+R("salmon","meals","Lemon salmon and broccoli","One tray dinner",25,4,"servings","Easy","Omega-3",
+[[4,"salmon fillet{s}"],[6,"cup{s} broccoli florets"],[2,"tbsp olive oil"],[1,"lemon{s}, sliced"],[0,"Salt and pepper"]],
+["Heat the oven to 400°F (200°C) and line a tray.","Cut the broccoli into even florets and slice the lemon.","Toss the broccoli with the oil, salt and pepper on the tray.","Push it to the edges to make room.","Pat the salmon dry, season it and lay it skin side down in the middle.","Top each fillet with lemon slices.","Roast 12 to 15 minutes, until the salmon flakes and reaches 145°F (63°C) and the broccoli edges brown."],"Cut the florets small so they cook in time."),
+R("lentilsoup","meals","Red lentil spinach soup","Thick and warming",35,4,"servings","Easy","Iron",
+[[1.5,"cup{s} red lentils, rinsed"],[1,"onion{s}, chopped"],[2,"carrot{s}, diced"],[2,"tsp cumin"],[6,"cup{s} low-sodium vegetable broth"],[4,"cup{s} spinach"],[1,"lemon{s}, juiced"]],
+["Rinse the lentils until the water runs mostly clear.","Chop the onion and dice the carrots.","Warm a splash of oil in a large pot and cook the onion and carrots 5 minutes.","Add the cumin and stir 30 seconds.","Add the lentils and broth and bring to a boil.","Lower the heat and simmer 20 minutes, stirring now and then, until the lentils break down.","Stir in the spinach until wilted.","Turn off the heat, add the lemon juice and season."],"The lemon’s vitamin C helps you absorb the iron."),
+R("quinoabowl","meals","Black bean quinoa bowl","Colorful and filling",30,4,"servings","Easy","Fiber",
+[[1,"cup{s} quinoa"],[1,"can{s} (15 oz) black beans, drained"],[1,"cup{s} corn"],[2,"tomato{es}, diced"],[1,"avocado{s}, sliced"],[1,"lime{s}, juiced"],[0,"Cilantro and salt"]],
+["Rinse the quinoa well in a fine sieve.","Simmer it in twice its volume of water, covered, for 15 minutes, then rest 5 minutes and fluff.","While it cooks, drain and warm the beans and corn in a small pan.","Dice the tomatoes, slice the avocado and chop the cilantro.","Stir half the lime juice and a pinch of salt into the quinoa.","Divide between bowls and arrange the beans, corn, tomatoes and avocado on top.","Squeeze over the remaining lime and scatter with cilantro."],"Rinsing quinoa removes its bitter coating."),
+R("chickenwrap","meals","Chicken yogurt salad wraps","Lunch in ten minutes",10,2,"servings","Easy","Lean protein",
+[[2,"cup{s} cooked chicken breast, shredded"],[.5,"cup{s} plain Greek yogurt"],[1,"celery stalk{s}, chopped"],[1,"tsp Dijon mustard"],[2,"whole wheat wrap{s}"],[2,"lettuce lea{ves}"]],
+["Shred the chicken and finely chop the celery.","In a bowl, stir the yogurt and mustard together.","Add the chicken and celery and fold until coated, then season.","Warm the wraps for a few seconds so they bend easily.","Lay lettuce down the middle of each, leaving a border.","Spoon the filling on top.","Fold in the two ends, roll up tightly and cut in half."],"Greek yogurt stands in for mayonnaise."),
+R("tofustirfry","meals","Ginger tofu stir-fry","Crisp vegetables, golden tofu",30,4,"servings","Medium","Plant protein",
+[[14,"oz firm tofu"],[1,"tbsp cornstarch"],[5,"cup{s} mixed vegetables"],[1,"tbsp grated ginger"],[3,"tbsp low-sodium soy sauce"],[2,"tbsp vegetable oil"],[0,"Brown rice, to serve"]],
+["Wrap the tofu in a towel, set something heavy on top and press for 10 minutes.","Meanwhile, start your brown rice and chop the vegetables and ginger.","Cube the tofu and toss gently with the cornstarch.","Heat half the oil in a large pan and fry the tofu, turning every few minutes, until golden all over; set aside.","Add the remaining oil and the hardest vegetables first, stirring 3 minutes.","Add the softer vegetables and the ginger and cook 2 minutes.","Return the tofu, pour in the soy sauce and toss until glossy."],"Don’t move the tofu until a crust forms."),
+R("shakshuka","meals","Spinach shakshuka","Eggs poached in tomato sauce",35,3,"servings","Medium","Vitamin C",
+[[1,"onion{s}, chopped"],[1,"red pepper{s}, chopped"],[1,"can{s} (28 oz) crushed tomatoes"],[2,"tsp paprika"],[2,"cup{s} spinach"],[6,"egg{s}"],[1,"tbsp olive oil"]],
+["Chop the onion and pepper.","Heat the oil in a wide pan with a lid over medium heat.","Cook the onion and pepper 6 minutes until soft.","Stir in the paprika for 30 seconds.","Add the tomatoes and simmer 10 minutes, until slightly thickened.","Stir in the spinach and season.","Make small wells with a spoon and crack an egg into each.","Cover and cook 6 to 8 minutes, until the whites are set, then serve from the pan."],"For firm yolks, give it a few more minutes."),
+R("turkeypeppers","meals","Turkey stuffed peppers","A full plate in a pepper",60,4,"peppers","Hard","Lean protein",
+[[4,"bell pepper{s}"],[1,"lb lean ground turkey"],[1,"cup{s} cooked brown rice"],[1,"can{s} (15 oz) diced tomatoes"],[1,"tsp cumin"],[.5,"cup{s} shredded cheese"]],
+["Heat the oven to 375°F (190°C).","Cut the tops off the peppers and scoop out the seeds and ribs.","Stand them in a baking dish.","Brown the turkey in a pan, breaking it up, until it reaches 165°F (74°C).","Add the cumin, then the tomatoes and rice, and simmer 3 minutes.","Spoon the filling into the peppers, pressing lightly.","Cover with foil and bake 30 minutes.","Uncover, add the cheese and bake 5 minutes more until melted."],"Trim the bottoms slightly so they stand upright."),
+
+R("oatmuffins","baking","Banana oat muffins","Sweetened mostly with fruit",35,12,"muffins","Easy","Whole grains",
+[[2,"cup{s} rolled oats"],[3,"ripe banana{s}"],[2,"egg{s}"],[.5,"cup{s} plain yogurt"],[2,"tbsp honey"],[1.5,"tsp baking powder"],[.5,"tsp baking soda"]],
+["Heat the oven to 350°F (175°C) and line a muffin tin.","Put the oats in a blender and blend alone until they look like coarse flour.","Add the bananas, eggs, yogurt and honey and blend until smooth, scraping down the sides.","Add the baking powder and baking soda last and pulse just to mix.","Let the batter stand 5 minutes to thicken.","Fill each cup about three-quarters full.","Bake 20 to 22 minutes, until a toothpick comes out clean.","Cool 5 minutes in the tin, then move to a rack."],"Spottier bananas mean a sweeter muffin."),
+R("eggcups","baking","Veggie egg muffins","Make ahead breakfast",30,12,"muffins","Easy","Protein",
+[[8,"egg{s}"],[.25,"cup{s} milk"],[1,"cup{s} chopped spinach"],[1,"cup{s} diced pepper"],[.5,"cup{s} feta, crumbled"]],
+["Heat the oven to 375°F (190°C) and grease a muffin tin very well.","Chop the spinach and dice the pepper.","Divide the spinach, pepper and feta between the cups.","In a jug, whisk the eggs, then whisk in the milk, salt and pepper.","Pour the egg over the vegetables, leaving a little room at the top.","Bake 18 to 20 minutes, until puffed and set in the middle.","Cool 5 minutes, then loosen with a knife."],"Keeps 3 days in the fridge."),
+R("oatbars","baking","Apple cinnamon oat bars","Chewy lunchbox bars",40,12,"bars","Easy","Fiber",
+[[2.5,"cup{s} rolled oats"],[2,"apple{s}, grated"],[.33,"cup{s} almond butter"],[.25,"cup{s} maple syrup"],[1,"egg{s}"],[2,"tsp cinnamon"]],
+["Heat the oven to 350°F (175°C) and line an 8 in tin with parchment.","Grate the apples.","In a large bowl, whisk the almond butter and maple syrup until smooth.","Whisk in the egg and cinnamon.","Stir in the grated apple, then fold in the oats until all are wet.","Tip into the tin and press down very firmly with the back of a spoon.","Bake 25 minutes, until golden at the edges.","Cool completely in the tin before lifting out and cutting."],"Cooling fully keeps the bars from crumbling."),
+R("yogurtbread","baking","Yogurt flatbreads","No yeast, quick to cook",25,4,"flatbreads","Medium","Calcium",
+[[1.5,"cup{s} whole wheat flour"],[1,"cup{s} plain Greek yogurt"],[1.5,"tsp baking powder"],[.5,"tsp salt"]],
+["In a bowl, mix the flour, baking powder and salt.","Make a well and add the yogurt.","Stir with a fork until clumps form, then bring together with your hand.","Knead on a floured counter for 2 minutes until smooth.","Cover and rest 10 minutes.","Divide into equal pieces and roll each one thin.","Heat a dry pan over medium-high heat.","Cook each flatbread about 2 minutes, until bubbles form, then flip and cook 1 to 2 minutes more.","Stack under a towel to stay soft."],"Dust with flour if the dough sticks."),
+R("carrotcake","baking","Lighter carrot walnut loaf","Spiced and moist",75,10,"slices","Medium","Vitamin A",
+[[1.5,"cup{s} whole wheat flour"],[2,"cup{s} grated carrot"],[2,"egg{s}"],[.33,"cup{s} olive oil"],[.33,"cup{s} maple syrup"],[.5,"cup{s} chopped walnuts"],[1.5,"tsp baking soda"],[2,"tsp cinnamon"]],
+["Heat the oven to 350°F (175°C) and line a loaf pan.","Grate the carrots and chop the walnuts.","In a large bowl, whisk the eggs, then whisk in the oil and maple syrup.","In a second bowl, mix the flour, baking soda and cinnamon.","Fold the dry ingredients into the wet until only a few streaks remain.","Add the carrots and most of the walnuts and fold gently.","Scrape into the pan and scatter the remaining walnuts on top.","Bake 50 to 55 minutes, until a skewer comes out clean.","Cool 10 minutes in the pan, then on a rack."],"A skewer should come out clean."),
+R("seedbread","baking","Seeded whole wheat bread","Hearty, nutty loaf",180,12,"slices","Hard","Whole grains",
+[[3,"cup{s} whole wheat flour"],[2,"tsp instant yeast"],[1.5,"tsp salt"],[1.25,"cup{s} warm water"],[1,"tbsp honey"],[1,"tbsp olive oil"],[.33,"cup{s} mixed seeds"]],
+["Mix the warm water, honey and yeast in a large bowl and wait 5 minutes until foamy.","Stir in the oil.","Add the flour and salt and mix into a rough dough.","Knead 10 minutes until smooth and stretchy, working in most of the seeds near the end.","Cover in an oiled bowl and leave somewhere warm until doubled, about 1 hour.","Press out the air, shape into a log and place in an oiled loaf pan.","Scatter the remaining seeds on top, cover and rise 40 minutes; heat the oven to 375°F (190°C) near the end.","Bake 35 to 40 minutes, until it sounds hollow underneath.","Cool on a rack before slicing."],"The loaf sounds hollow underneath when done."),
+R("souffle","baking","Cottage cheese spinach soufflés","Puffy and golden",45,4,"servings","Hard","Protein",
+[[1,"cup{s} cottage cheese"],[4,"egg{s}, separated"],[2,"cup{s} spinach, cooked and squeezed dry"],[.25,"cup{s} grated parmesan"],[0,"Butter for the dishes, and pepper"]],
+["Heat the oven to 375°F (190°C) and butter the dishes, then dust with a little parmesan.","Squeeze the cooked spinach very dry and chop it.","Separate the eggs, keeping the whites in a spotless bowl.","Blend the cottage cheese until smooth, then add the yolks, spinach, parmesan and pepper.","Whisk the whites until they hold stiff peaks.","Stir a third of the whites into the spinach mixture to loosen it.","Gently fold in the rest in two parts.","Fill the dishes, set them on a tray and bake 20 to 25 minutes without opening the door.","Serve immediately."],"Don’t open the oven door while they rise."),
+
+R("greensmoothie","drinks","Green spinach smoothie","Mild and fruity",5,2,"glasses","Easy","Iron",
+[[2,"cup{s} spinach"],[1,"banana{s}"],[1,"cup{s} frozen mango"],[1,"tbsp ground flaxseed"],[1.5,"cup{s} water"]],
+["Wash the spinach and measure everything out.","Put the water in the blender first, then the spinach.","Blend 30 seconds until no leaf pieces remain.","Add the banana and flaxseed.","Add the frozen mango last.","Blend 1 minute until smooth, adding water if too thick.","Pour and drink right away."],"Mango covers the taste of the greens."),
+R("kefirsmoothie","drinks","Strawberry kefir smoothie","Tangy and creamy",5,2,"glasses","Easy","Probiotics",
+[[2,"cup{s} plain kefir"],[1.5,"cup{s} frozen strawberries"],[1,"banana{s}"]],
+["Peel the banana and break it into pieces.","Pour the kefir into the blender first.","Add the banana.","Add the frozen strawberries on top.","Start on low, then raise to high and blend 1 minute.","Stop and scrape down if fruit sticks, then blend again.","Pour into cold glasses."],"Choose plain kefir to skip added sugar."),
+R("citruswater","drinks","Cucumber citrus water","Refreshing, no added sugar",65,6,"glasses","Easy","Hydration",
+[[6,"cup{s} cold water"],[.5,"cucumber{s}, sliced"],[1,"orange{s}, sliced"],[0,"Mint leaves"]],
+["Wash the cucumber and orange well.","Slice both thinly.","Clap the mint leaves between your hands to release their scent.","Layer the mint, cucumber and orange in a jug.","Press gently once or twice with a spoon.","Pour in the cold water.","Chill 1 hour, then serve over ice."],"Drink within a day."),
+R("goldenmilk","drinks","Golden turmeric milk","Gently spiced and warm",10,2,"mugs","Easy","Calcium",
+[[2,"cup{s} milk or fortified soy milk"],[1,"tsp turmeric"],[.5,"tsp cinnamon"],[.5,"tsp grated ginger"],[1,"tsp honey"],[0,"Black pepper"]],
+["Grate the ginger.","Pour a splash of milk into a cold pan and whisk in the turmeric, cinnamon, ginger and a pinch of black pepper to make a paste.","Gradually whisk in the rest of the milk.","Warm over medium-low heat for 5 minutes, whisking now and then, without boiling.","Strain into mugs.","Stir in the honey and serve warm."],"Check plant milk says it has added calcium."),
+R("hibiscus","drinks","Iced hibiscus berry tea","Ruby red and tart",40,4,"glasses","Easy","Antioxidants",
+[[4,"cup{s} water"],[3,"hibiscus tea bag{s}"],[1,"cup{s} raspberries"],[1,"tbsp honey"]],
+["Bring the water to a boil.","Turn off the heat and add the tea bags.","Steep 7 minutes.","Lift out the bags without squeezing.","Stir in the honey while still warm until dissolved.","Cool to room temperature, then add the raspberries.","Chill until cold and serve over ice."],"Mash a few berries for more flavor."),
+R("almondmilk","drinks","Homemade almond milk","Fresh, with no additives",495,4,"glasses","Medium","Vitamin E",
+[[1,"cup{s} raw almonds"],[4,"cup{s} water"],[1,"date{s}, pitted"],[0,"Pinch of salt"]],
+["Put the almonds in a bowl, cover well with water and soak 8 hours or overnight.","Drain and rinse them.","Put the almonds in a blender with the measured fresh water.","Add the date and salt.","Blend on high for 2 minutes until milky white.","Set a nut milk bag over a large jug and pour the mixture in.","Gather the top and squeeze firmly from top to bottom.","Bottle, chill and shake before using."],"Keeps 3 days in the fridge."),
+R("oatlatte","drinks","Banana oat breakfast shake","Thick enough to be breakfast",10,2,"glasses","Easy","Potassium",
+[[2,"banana{s}, frozen"],[.5,"cup{s} rolled oats"],[1.5,"cup{s} milk"],[1,"tbsp peanut butter"],[.5,"tsp cinnamon"]],
+["Freeze peeled banana pieces ahead of time.","Blend the oats alone until powdery.","Pour in the milk.","Add the peanut butter and cinnamon.","Add the frozen banana last.","Blend 1 minute until thick and smooth.","Let stand 2 minutes so the oats soften, then pour."],"Soak the oats for 5 minutes for a softer texture."),
+R("cucumberbites","snacks","Cucumber tuna bites","Cool and crunchy",10,3,"servings","Easy","Lean protein",[[1,"cucumber{s}, thickly sliced"],[1,"can{s} (5 oz) tuna, drained"],[3,"tbsp plain Greek yogurt"],[1,"tsp lemon juice"]],["Wash the cucumber and cut it into thick rounds.","Lay the rounds on a towel and pat the tops dry.","Drain the tuna well, pressing out the liquid with the lid or a fork.","In a bowl, flake the tuna, then mix in the yogurt and lemon juice until creamy.","Taste and add a pinch of salt or pepper if you like.","Spoon a small mound onto each round and serve chilled."],"Pat the slices dry so the topping stays put."),
+R("avotoast","snacks","Avocado toast squares","Creamy on crunchy",10,2,"servings","Easy","Healthy fats",[[2,"slice{s} whole grain bread"],[1,"avocado{s}"],[1,"tsp lemon juice"],[0,"Chili flakes and salt"]],["Toast the bread until firm and golden, so it holds the topping.","While it toasts, halve the avocado, remove the pit and scoop the flesh into a bowl.","Add the lemon juice and salt.","Mash with a fork, leaving a few chunks.","Spread the avocado right to the edges of the warm toast.","Sprinkle with chili flakes, cut each slice into squares and serve."],"Make it just before eating."),
+R("energyballs","snacks","Peanut oat energy balls","No bake",20,8,"servings","Easy","Fiber",[[1,"cup{s} rolled oats"],[.5,"cup{s} peanut butter"],[.25,"cup{s} honey"],[2,"tbsp ground flaxseed"]],["Line a small tray or plate with parchment.","In a bowl, stir the peanut butter and honey together until smooth.","Add the flaxseed and stir it through.","Fold in the oats until everything is coated and the mixture holds when squeezed.","Chill the bowl for 10 minutes to firm up.","With damp hands, roll spoonfuls into balls and set them on the tray.","Refrigerate until firm and keep chilled."],"Wet your hands to stop sticking."),
+R("caprese","snacks","Caprese skewers","Summer on a stick",10,4,"servings","Easy","Calcium",[[16,"cherry tomatoes"],[16,"small mozzarella balls"],[16,"basil leaves"],[1,"tbsp olive oil"],[1,"tbsp balsamic vinegar"]],["Wash and dry the cherry tomatoes and basil.","Drain the mozzarella balls and pat them dry.","Thread a tomato onto a pick first, then a folded basil leaf, then a mozzarella ball.","Repeat until everything is used, and lay the skewers on a platter.","Whisk the olive oil and vinegar in a small cup.","Drizzle over just before serving and add a pinch of salt."],"Serve at room temperature."),
+R("sweetpotatofries","snacks","Baked sweet potato fries","Sweet with crisp edges",40,3,"servings","Medium","Vitamin A",[[2,"sweet potato{es}"],[1,"tbsp olive oil"],[1,"tbsp cornstarch"],[1,"tsp paprika"]],["Heat the oven to 425°F (220°C) and line a tray with parchment.","Scrub or peel the sweet potatoes and cut into even sticks about as thick as a pencil.","In a large bowl, toss the sticks with cornstarch until lightly dusted.","Add the oil and paprika and toss again until no dry patches remain.","Spread in one layer with space between the sticks.","Bake 15 minutes, flip them, then bake 10 to 15 minutes more, until the edges are crisp.","Season with salt and let stand 3 minutes before serving."],"Space them out so they crisp."),
+R("guac","snacks","Guacamole with peppers","Dip with vitamin-rich dippers",10,4,"servings","Easy","Healthy fats",[[3,"avocado{s}"],[1,"lime{s}, juiced"],[.25,"cup{s} chopped red onion"],[2,"bell pepper{s}, sliced"],[0,"Cilantro and salt"]],["Finely chop the red onion and cilantro.","Slice the bell peppers into wide strips for dipping.","Halve the avocados, remove the pits and scoop the flesh into a bowl.","Pour the lime juice over straight away to slow browning, and add salt.","Mash with a fork until mostly smooth with some chunks.","Fold in the onion and then the cilantro.","Taste, adjust and serve with the pepper strips."],"Press wrap onto the surface to slow browning."),
+R("whitebeandip","snacks","Lemon white bean dip","Smooth and bright",10,4,"servings","Easy","Fiber",[[1,"can{s} (15 oz) white beans, drained"],[2,"tbsp olive oil"],[1,"lemon{s}, juiced"],[1,"garlic clove{s}"],[0,"Vegetable sticks and salt"]],["Drain and rinse the beans.","Peel the garlic and juice the lemon.","Put the garlic and lemon juice in a processor and pulse until the garlic is finely chopped.","Add the beans and salt and blend for 1 minute.","With the motor running, stream in the olive oil until creamy, adding a splash of water if stiff.","While it rests, cut your vegetable sticks.","Spoon into a bowl and serve with the vegetables."],"Loosen with water if thick."),
+R("cottagebowl","snacks","Cottage cheese pineapple cup","Sweet and filling",5,1,"servings","Easy","Protein",[[1,"cup{s} cottage cheese"],[.5,"cup{s} pineapple chunks"],[1,"tbsp sunflower seeds"]],["If using canned pineapple, drain it well.","Cut the pineapple into small chunks.","Spoon the cottage cheese into a bowl and smooth the top.","Toast the sunflower seeds in a dry pan for 2 minutes if you like extra crunch, then let them cool.","Arrange the pineapple over the cheese.","Scatter the seeds on last and eat right away."],"Fresh or canned in juice both work."),
+R("roastbeets","snacks","Beet chips","Earthy and crisp",45,2,"servings","Hard","Folate",[[2,"beet{s}"],[2,"tsp olive oil"],[.25,"tsp salt"]],["Heat the oven to 325°F (165°C) and line two trays with parchment.","Peel the beets; gloves will stop your hands staining.","Slice very thinly and evenly, using a mandoline with a hand guard if you have one.","Press the slices between towels to remove moisture.","Toss gently with the oil until lightly coated.","Lay out without overlapping.","Bake 15 minutes, turn the trays, then check every 5 minutes, removing slices as they crisp.","Sprinkle with salt and cool completely."],"Even slices cook evenly."),
+R("fruitskewers","snacks","Rainbow fruit skewers","Bright and juicy",15,4,"servings","Easy","Vitamin C",[[2,"cup{s} strawberries"],[2,"kiwi{s}, chopped"],[1,"cup{s} mango chunks"],[1,"cup{s} grapes"]],["Wash all the fruit and pat it dry.","Hull the strawberries, peel and chunk the kiwis, and cut the mango into cubes.","Keep the pieces about the same size so the skewers look even.","Thread strawberry, mango, kiwi and grape in turn onto each skewer.","Lay them on a platter, cover and chill 10 minutes before serving."],"Halve grapes for small children."),
+R("eggsnack","snacks","Spiced boiled eggs","Simple and satisfying",15,4,"servings","Easy","Choline",[[4,"egg{s}"],[.5,"tsp paprika"],[0,"Salt and pepper"]],["Place the eggs in a single layer in a pot and cover with cold water.","Bring to a boil over high heat.","Once boiling, lower to a steady simmer and cook 10 minutes.","While they cook, fill a bowl with ice and cold water.","Move the eggs into the ice water and leave 5 minutes.","Tap each egg all over and peel under running water.","Halve lengthwise and sprinkle with paprika, salt and pepper."],"Ice water makes peeling easier."),
+R("seaweedrice","snacks","Seaweed rice bites","Savory and chewy",35,4,"servings","Medium","Iodine",[[2,"cup{s} cooked sushi rice"],[1,"tbsp rice vinegar"],[4,"nori sheet{s}"],[1,"tsp sesame seeds"]],["Cook the sushi rice by the packet instructions if it isn't already cooked.","While the rice is still warm, drizzle over the vinegar and fold it through gently with a flat spoon.","Let it cool until comfortable to handle.","Cut the nori into strips with scissors.","Wet your hands and shape small balls, pressing firmly so they hold.","Wrap a nori strip around each ball.","Sprinkle with sesame seeds and serve soon, while the nori is crisp."],"Wet hands keep rice from sticking."),
+R("zucchinifritters","snacks","Zucchini feta fritters","Golden little cakes",35,4,"servings","Medium","Calcium",[[2,"zucchini, grated"],[1,"egg{s}"],[.5,"cup{s} whole wheat flour"],[.5,"cup{s} crumbled feta"],[1,"tbsp olive oil"]],["Grate the zucchini on the large holes, toss with a pinch of salt and leave 10 minutes.","Wrap it in a towel and squeeze out as much water as you can.","In a bowl, beat the egg, then stir in the zucchini.","Sprinkle over the flour and mix until just combined, then fold in the feta.","Heat the oil in a pan over medium heat until a drop of batter sizzles.","Add spoonfuls and flatten them gently.","Cook 3 minutes until golden underneath, flip and cook 3 minutes more.","Drain on paper and serve warm."],"Squeeze hard for crisp fritters."),
+R("chiapudding","snacks","Berry chia pudding","Spoonable and fruity",130,2,"servings","Easy","Omega-3",[[.25,"cup{s} chia seeds"],[1,"cup{s} soy milk"],[1,"tsp maple syrup"],[.5,"cup{s} berries"]],["Pour the soy milk into a jar or bowl.","Stir in the maple syrup.","Sprinkle the chia seeds over while whisking so they don't clump.","Wait 10 minutes, then whisk again, breaking up any lumps.","Cover and chill at least 2 hours, until thick and spoonable.","Stir once more, divide into cups and top with berries."],"The second stir prevents clumps."),
+R("roastpumpkin","snacks","Toasted pumpkin seeds","Salty crunch",15,4,"servings","Easy","Magnesium",[[1,"cup{s} raw pumpkin seeds"],[1,"tsp olive oil"],[.5,"tsp smoked paprika"],[0,"Salt"]],["Pat the pumpkin seeds dry.","Toss them with the oil in a bowl until lightly coated.","Heat a wide dry pan over medium heat.","Add the seeds in one layer and toast, stirring often, for about 5 minutes.","When they puff, pop and turn golden, tip them into a bowl.","Sprinkle with paprika and salt while hot and let cool before eating."],"They pop when nearly done."),
+R("celeryboats","snacks","Celery sunflower boats","Crunchy classic",5,2,"servings","Easy","Vitamin E",[[4,"celery stalk{s}"],[3,"tbsp sunflower seed butter"],[2,"tbsp raisins"]],["Wash the celery and trim the ends.","Dry the stalks so the filling sticks.","Peel off any tough strings with a small knife.","Cut each stalk into short lengths.","Stir the sunflower butter, then spread it into the hollow of each piece.","Press the raisins on top in a row and serve."],"Check the butter is made in a nut-free facility if needed."),
+R("shrimpcups","snacks","Shrimp lettuce cups","Light and zesty",20,4,"servings","Medium","Selenium",[[1,"lb shrimp, peeled"],[1,"tbsp olive oil"],[1,"lime{s}, juiced"],[1,"mango{es}, diced"],[8,"lettuce lea{ves}"]],["Pat the shrimp dry and season with a pinch of salt.","Dice the mango, juice the lime and separate the lettuce leaves.","Heat the oil in a pan over medium-high heat.","Add the shrimp in one layer and cook 2 minutes without moving them.","Flip and cook 1 to 2 minutes more, until pink, curled and opaque.","Transfer to a bowl, add the lime juice first and then the mango, and toss.","Spoon into the lettuce cups and serve."],"Shrimp turn rubbery if overcooked."),
+R("socca","snacks","Herby chickpea flatbread","Crisp-edged and savory",50,4,"servings","Medium","Plant protein",[[1,"cup{s} chickpea flour"],[1,"cup{s} water"],[2,"tbsp olive oil"],[0,"Rosemary and salt"]],["Put the chickpea flour and salt in a bowl.","Pour in the water gradually, whisking until smooth, then whisk in half the oil.","Let the batter rest 30 minutes so the flour absorbs the water.","Near the end of resting, heat the oven to 450°F (230°C) with an ovenproof skillet inside.","Carefully take out the hot pan, add the remaining oil and swirl.","Pour in the batter, scatter with rosemary and return to the oven.","Bake 12 minutes, until the edges are crisp and the top is spotted gold.","Cool 2 minutes, loosen with a spatula and cut into wedges."],"A very hot pan gives crisp edges."),
+R("stuffeddates","snacks","Walnut stuffed dates","Naturally sweet",5,4,"servings","Easy","Potassium",[[12,"dates, pitted"],[12,"walnut halves"],[0,"Cinnamon"]],["Check each date for its pit and remove it.","Slice each date open along one side without cutting all the way through.","Toast the walnuts in a dry pan for 2 minutes if you like, then cool.","Press a walnut half into each date.","Close the date around the nut, dust with cinnamon and serve."],"Two or three make a good snack."),
+R("spanakopita","snacks","Spinach feta filo triangles","Flaky and green",60,6,"servings","Hard","Iron",[[4,"cup{s} spinach, cooked and squeezed dry"],[1,"cup{s} crumbled feta"],[1,"egg{s}"],[8,"filo sheet{s}"],[3,"tbsp olive oil"]],["Heat the oven to 375°F (190°C) and line a tray with parchment.","Cook the spinach, cool it and squeeze out every bit of water you can, then chop.","In a bowl, beat the egg, then mix in the spinach and feta.","Unroll the filo and cover it with a damp towel.","Lay one sheet out, brush lightly with oil, and cut into long strips.","Put a spoonful of filling at the bottom of a strip and fold corner over corner into a triangle.","Set on the tray, brush the tops with oil and repeat.","Bake 20 to 25 minutes, until deep golden and crisp."],"Cover unused filo with a damp towel."),
+
+R("chickensoup","meals","Chicken vegetable soup","Comfort in a bowl",45,4,"servings","Easy","Lean protein",[[1,"lb chicken breast"],[3,"carrot{s}, sliced"],[2,"celery stalk{s}, sliced"],[1,"onion{s}, chopped"],[6,"cup{s} low-sodium chicken broth"]],["Chop the onion and slice the carrots and celery.","Put a large pot over medium heat with a splash of broth or oil.","Cook the onion 3 minutes, then add the carrots and celery and stir 3 minutes more.","Pour in the broth and bring to a boil.","Add the chicken, lower the heat and simmer, partly covered, for 20 to 25 minutes, until the chicken reaches 165°F (74°C).","Lift the chicken onto a board and shred it with two forks while the soup keeps simmering.","Return the chicken, season to taste and serve."],"It tastes even better the next day."),
+R("greeksalad","meals","Greek chickpea salad","Fresh and briny",15,3,"servings","Easy","Fiber",[[1,"can{s} (15 oz) chickpeas, drained"],[1,"cucumber{s}, chopped"],[2,"tomato{es}, chopped"],[.5,"cup{s} feta"],[2,"tbsp olive oil"],[1,"lemon{s}, juiced"]],["Drain and rinse the chickpeas and shake them dry.","Chop the cucumber and tomatoes into bite-size pieces.","In the bottom of a large bowl, whisk the olive oil with the lemon juice and a pinch of pepper.","Add the chickpeas first and toss so they soak up the dressing.","Fold in the cucumber and tomatoes.","Crumble the feta over the top.","Taste, add salt if needed and serve."],"Salt just before serving."),
+R("sweetpotatochili","meals","Sweet potato black bean chili","One pot and hearty",45,4,"servings","Easy","Vitamin A",[[2,"sweet potato{es}, cubed"],[1,"onion{s}, chopped"],[2,"can{s} (15 oz) black beans"],[1,"can{s} (28 oz) tomatoes"],[2,"tsp chili powder"],[1,"tbsp olive oil"]],["Chop the onion and cut the sweet potatoes into small even cubes.","Heat the oil in a large pot over medium heat.","Cook the onion 5 minutes until soft.","Add the chili powder and stir 30 seconds until fragrant.","Stir in the sweet potatoes, then the tomatoes, beans and a cup of water.","Bring to a boil, then cover and simmer 20 minutes, stirring now and then.","Uncover and simmer 10 minutes more, until the potatoes are soft and the chili is thick.","Season and serve."],"Freezes well."),
+R("shrimpzoodles","meals","Garlic shrimp zucchini noodles","Ready fast",20,2,"servings","Easy","Iodine",[[.75,"lb shrimp, peeled"],[3,"zucchini, spiralized"],[3,"garlic clove{s}, sliced"],[1,"tbsp olive oil"],[1,"lemon{s}, juiced"]],["Spiralize the zucchini, pat the noodles dry and slice the garlic.","Pat the shrimp dry and season with salt.","Heat half the oil in a large pan over medium-high heat.","Cook the shrimp about 2 minutes per side until pink, then move to a plate.","Lower the heat, add the rest of the oil and the garlic, and stir until just golden.","Add the zucchini and toss for 2 minutes so it stays firm.","Return the shrimp, pour over the lemon juice, toss and serve at once."],"Keep the noodles brief so they stay firm."),
+R("minestrone","meals","White bean minestrone","A garden in a pot",40,6,"servings","Easy","Fiber",[[1,"onion{s}, chopped"],[2,"carrot{s}, diced"],[1,"zucchini, diced"],[1,"can{s} (15 oz) white beans"],[1,"can{s} (15 oz) tomatoes"],[.75,"cup{s} small pasta"],[6,"cup{s} vegetable broth"]],["Chop the onion and dice the carrots and zucchini; drain the beans.","Warm a splash of oil or broth in a large pot over medium heat.","Cook the onion and carrots 5 minutes, stirring.","Pour in the broth and tomatoes and bring to a boil.","Lower the heat and simmer 15 minutes.","Add the pasta and zucchini and cook 8 minutes, stirring so the pasta doesn't stick.","Stir in the beans and heat 2 minutes.","Season and serve."],"Cook pasta separately if keeping leftovers."),
+R("beefbroccoli","meals","Lean beef and broccoli","Better than takeout",30,4,"servings","Medium","Iron",[[1,"lb lean beef, thinly sliced"],[5,"cup{s} broccoli"],[3,"tbsp low-sodium soy sauce"],[1,"tbsp grated ginger"],[2,"garlic clove{s}"],[1,"tbsp vegetable oil"]],["Slice the beef thinly across the grain, cut the broccoli into small florets and mince the garlic and ginger.","Pat the beef dry.","Heat half the oil in a wok or large pan until very hot.","Sear the beef in one layer for 1 to 2 minutes, then set it aside.","Add the remaining oil and the broccoli with a splash of water, cover and steam 3 minutes.","Uncover, add the garlic and ginger and stir 30 seconds.","Return the beef with the soy sauce and toss 1 minute until glossy."],"Slice the beef across the grain."),
+R("codtacos","meals","Fish tacos with cabbage slaw","Zingy and light",30,4,"servings","Medium","Omega-3",[[1,"lb cod"],[8,"corn tortillas"],[3,"cup{s} shredded cabbage"],[2,"lime{s}, juiced"],[1,"tsp cumin"],[1,"tbsp olive oil"]],["Shred the cabbage and juice the limes.","Toss the cabbage with most of the lime juice and a pinch of salt, and set aside to soften.","Pat the cod dry, rub with the oil, then the cumin and salt.","Heat a pan over medium-high heat.","Cook the cod 3 to 4 minutes per side, until it flakes and reaches 145°F (63°C).","While it cooks, warm the tortillas in a dry pan.","Flake the fish into large pieces and squeeze over the remaining lime.","Fill each tortilla with fish, then slaw."],"Check tortillas are pure corn if avoiding gluten."),
+R("mushroomrisotto","meals","Mushroom barley risotto","Creamy and nutty",55,4,"servings","Hard","B vitamins",[[1,"cup{s} pearl barley"],[4,"cup{s} mushrooms, sliced"],[1,"onion{s}, chopped"],[4,"cup{s} vegetable broth"],[.33,"cup{s} grated parmesan"],[1,"tbsp olive oil"]],["Slice the mushrooms and chop the onion.","Warm the broth in a small pot and keep it on low.","In a wide pan, heat half the oil and brown the mushrooms for 6 minutes, then set aside.","Add the remaining oil and cook the onion until soft.","Stir in the barley and toast for 2 minutes.","Add a ladle of hot broth and stir until mostly absorbed, then add another.","Keep going for about 35 minutes, until the barley is tender and creamy.","Fold in the mushrooms and then the parmesan, season and serve."],"Use vegetarian hard cheese for a strictly vegetarian dish."),
+R("chickpeacurry","meals","Chickpea spinach curry","Warm and fragrant",35,4,"servings","Easy","Iron",[[2,"can{s} (15 oz) chickpeas"],[1,"can{s} (15 oz) tomatoes"],[4,"cup{s} spinach"],[1,"onion{s}, chopped"],[2,"tbsp curry powder"],[1,"tbsp vegetable oil"]],["Chop the onion and drain the chickpeas.","Heat the oil in a deep pan over medium heat.","Cook the onion 6 minutes until golden at the edges.","Add the curry powder and stir for 1 minute to release its flavor.","Pour in the tomatoes, scraping up the bottom of the pan.","Add the chickpeas and simmer 20 minutes; if you want rice, start cooking it now.","Stir in the spinach a handful at a time until wilted.","Season and serve."],"Serve with brown rice."),
+R("turkeymeatballs","meals","Turkey meatballs in tomato sauce","Tender and saucy",45,4,"servings","Medium","Protein",[[1,"lb lean ground turkey"],[1,"egg{s}"],[.5,"cup{s} breadcrumbs"],[1,"garlic clove{s}, grated"],[3,"cup{s} tomato sauce"]],["Grate the garlic and beat the egg in a large bowl.","Add the breadcrumbs and let them soak for a minute.","Add the turkey and a pinch of salt and mix gently with your hands until just combined.","With damp hands, roll into evenly sized balls.","Heat a little oil in a wide pan and brown the meatballs on all sides, about 6 minutes.","Pour the tomato sauce around them.","Cover and simmer 20 minutes, until they reach 165°F (74°C).","Spoon the sauce over and serve."],"Don’t overmix the meat."),
+R("buddhabowl","meals","Roasted vegetable tahini bowl","Big and colorful",45,4,"servings","Medium","Magnesium",[[1,"cup{s} brown rice"],[6,"cup{s} chopped vegetables"],[1,"can{s} (15 oz) chickpeas"],[3,"tbsp tahini"],[1,"lemon{s}, juiced"],[1,"tbsp olive oil"]],["Heat the oven to 425°F (220°C).","Start the rice first, following the packet instructions.","While it cooks, chop the vegetables into even pieces and drain the chickpeas.","Toss vegetables and chickpeas with the oil and salt, and spread on a tray.","Roast 25 minutes, stirring halfway.","While they roast, whisk the tahini with the lemon juice, then add water a spoonful at a time until pourable.","Divide the rice between bowls, top with the vegetables and chickpeas and drizzle with dressing."],"Keep the dressing separate for lunches."),
+R("tunasalad","meals","Tuna white bean salad","No cooking",10,2,"servings","Easy","Protein",[[2,"can{s} (5 oz) tuna"],[1,"can{s} (15 oz) white beans"],[.25,"cup{s} red onion"],[2,"tbsp olive oil"],[1,"lemon{s}, juiced"],[2,"cup{s} arugula"]],["Drain the tuna and rinse and drain the beans.","Thinly slice the red onion; soak it in cold water for 5 minutes for a milder taste, then drain.","Whisk the olive oil and lemon juice in a large bowl.","Add the beans and onion and toss to coat.","Fold in the tuna in large flakes.","Add the arugula last and toss lightly.","Season and serve."],"Light tuna is lower in mercury."),
+R("pestopasta","meals","Whole wheat pesto pasta","Herby and green",25,4,"servings","Easy","Whole grains",[[12,"oz whole wheat pasta"],[2,"cup{s} basil"],[.33,"cup{s} pine nuts"],[.33,"cup{s} parmesan"],[.25,"cup{s} olive oil"],[2,"cup{s} green beans"]],["Bring a large pot of salted water to a boil and trim the green beans.","Toast the pine nuts in a dry pan until pale gold, then cool.","Add the pasta to the water and set a timer.","While it cooks, blend the pine nuts and parmesan, then add the basil and pulse.","With the motor running, pour in the olive oil until a paste forms.","Add the beans to the pasta for the last 4 minutes.","Scoop out a mug of cooking water, then drain.","Toss pasta and beans with the pesto off the heat, loosening with the saved water."],"Freeze extra pesto in cubes."),
+R("eggfriedquinoa","meals","Egg fried quinoa","A protein-packed stir-fry",25,3,"servings","Easy","Protein",[[3,"cup{s} cooked quinoa"],[2,"egg{s}"],[2,"cup{s} peas and carrots"],[2,"tbsp soy sauce"],[1,"tsp sesame oil"]],["Make sure the cooked quinoa is cold and break up any clumps.","Beat the eggs in a small bowl.","Heat a little of the sesame oil in a large pan and softly scramble the eggs, then set aside.","Turn the heat up and stir-fry the peas and carrots for 3 minutes.","Add the quinoa, spread it out and leave 2 minutes to crisp before stirring.","Return the eggs and break them into small pieces.","Pour the soy sauce around the edge, add the remaining sesame oil, toss and serve."],"Cold quinoa fries best."),
+R("porkapple","meals","Pork tenderloin with apples","Sweet and savory tray",40,4,"servings","Medium","Thiamin",[[1.25,"lb pork tenderloin"],[2,"apple{s}, sliced"],[1,"onion{s}, sliced"],[2,"tbsp olive oil"],[1,"tsp thyme"]],["Heat the oven to 425°F (220°C).","Slice the apples and onion into wedges.","Toss them with half the oil on a tray and push to the sides.","Pat the pork dry and rub with the remaining oil, the thyme, salt and pepper.","Set the pork in the middle of the tray.","Roast 25 minutes, turning the apples halfway, until the pork reaches 145°F (63°C).","Move the pork to a board and rest 5 minutes while the apples stay warm.","Slice and serve with the apples, onion and pan juices."],"Resting keeps it juicy."),
+R("sobasalad","meals","Peanut soba noodle salad","Cool and nutty",25,4,"servings","Medium","Plant protein",[[8,"oz soba noodles"],[2,"cup{s} edamame"],[1,"carrot{s}, shredded"],[3,"tbsp peanut butter"],[2,"tbsp soy sauce"],[1,"lime{s}, juiced"]],["Bring a pot of water to a boil and shred the carrot.","Cook the soba by the packet time, adding the edamame for the last 3 minutes.","Drain and rinse under cold water, rubbing gently to remove starch.","Shake dry.","In a large bowl, whisk the peanut butter with the soy sauce first, then the lime juice.","Add water a spoonful at a time until the sauce is pourable.","Add the noodles, edamame and carrot and toss until coated."],"Rinsing stops noodles clumping."),
+R("eggplantbake","meals","Baked eggplant parmesan","Layered and bubbling",75,6,"servings","Hard","Calcium",[[2,"large eggplant{s}, sliced"],[3,"cup{s} tomato sauce"],[1.5,"cup{s} mozzarella"],[.5,"cup{s} parmesan"],[2,"tbsp olive oil"],[0,"Basil"]],["Heat the oven to 425°F (220°C) and line two trays.","Slice the eggplant into thick rounds, brush both sides with oil and salt lightly.","Roast 20 minutes, flipping halfway, until soft and golden.","Lower the oven to 375°F (190°C).","Spread a thin layer of sauce in a baking dish.","Add a layer of eggplant, then sauce, mozzarella, parmesan and basil.","Repeat the layers, finishing with cheese.","Bake 30 minutes until bubbling, then rest 10 minutes before cutting."],"Rest 10 minutes before cutting."),
+R("lemonorzo","meals","Lemon chicken orzo","Bright one-pan dinner",40,4,"servings","Medium","Lean protein",[[1,"lb chicken breast, cubed"],[1.5,"cup{s} orzo"],[3,"cup{s} chicken broth"],[3,"cup{s} spinach"],[1,"lemon{s}, juiced"],[1,"tbsp olive oil"]],["Cube the chicken, pat dry and season.","Heat the oil in a deep pan over medium-high heat.","Brown the chicken 5 minutes, turning once, then set aside.","Add the orzo to the same pan and stir 1 minute to toast.","Pour in the broth, scraping up the brown bits.","Return the chicken, cover and simmer 12 minutes, stirring now and then, until the chicken reaches 165°F (74°C).","Stir in the spinach until wilted.","Add the lemon juice, season and rest 2 minutes before serving."],"Stir often so orzo doesn’t stick."),
+R("stuffedsquash","meals","Cranberry quinoa stuffed squash","Autumn centerpiece",70,4,"servings","Hard","Vitamin A",[[2,"acorn squash, halved"],[1,"cup{s} quinoa"],[.5,"cup{s} dried cranberries"],[.5,"cup{s} pecans"],[2,"tbsp olive oil"],[1,"tsp sage"]],["Heat the oven to 400°F (200°C).","Halve the squash carefully and scoop out the seeds.","Brush the cut sides with oil and roast face down for 40 minutes, until tender.","While it roasts, rinse the quinoa and simmer it in twice its volume of water for 15 minutes.","Toast the pecans in a dry pan and chop them.","Mix the quinoa with the cranberries, pecans, sage and remaining oil.","Turn the squash over and pile in the filling.","Bake 10 minutes more and serve."],"Scoop seeds with a sturdy spoon."),
+R("veggieomelet","meals","Folded veggie omelet","Fast and fluffy",15,1,"servings","Medium","Vitamin B12",[[3,"egg{s}"],[.5,"cup{s} mushrooms"],[.5,"cup{s} spinach"],[2,"tbsp feta"],[1,"tsp olive oil"]],["Slice the mushrooms and have the spinach and feta ready.","Heat half the oil in a nonstick pan over medium heat.","Cook the mushrooms 3 minutes, add the spinach until wilted, then set aside.","Beat the eggs with a pinch of salt until evenly yellow.","Add the remaining oil and pour in the eggs.","As the edges set, push them inward and tilt the pan so raw egg fills the gap.","When just set on top, add the vegetables and feta to one half.","Fold over, cook 30 seconds and slide onto a plate."],"Keep the heat moderate.")
+,
+R("zucchinimuffins","baking","Zucchini spice muffins","Moist and green-flecked",40,12,"muffins","Easy","Fiber",[[1.75,"cup{s} whole wheat flour"],[1.5,"cup{s} grated zucchini"],[2,"egg{s}"],[.33,"cup{s} olive oil"],[.33,"cup{s} maple syrup"],[2,"tsp baking powder"],[1,"tsp cinnamon"]],["Heat the oven to 350°F (175°C) and line a muffin tin.","Grate the zucchini and squeeze out some of the water.","In a large bowl, whisk the eggs, oil and maple syrup.","Stir in the zucchini.","In another bowl, mix the flour, baking powder, cinnamon and a pinch of salt.","Add the dry mix to the wet and fold just until combined.","Spoon into the cups.","Bake 22 to 25 minutes, until springy, then cool on a rack."],"Don’t overmix."),
+R("blueberryoatcups","baking","Blueberry oat cups","Grab and go",35,12,"cups","Easy","Antioxidants",[[2.5,"cup{s} rolled oats"],[1.5,"cup{s} milk"],[2,"egg{s}"],[3,"tbsp honey"],[1,"cup{s} blueberries"],[1,"tsp baking powder"]],["Heat the oven to 350°F (175°C) and grease a muffin tin.","In a large bowl, whisk the eggs, milk and honey.","Stir in the oats and baking powder.","Let stand 5 minutes so the oats start to soak.","Fold in most of the blueberries.","Stir again and spoon into the cups, sharing the liquid evenly.","Top with the remaining berries.","Bake 25 minutes until set and golden, then cool 10 minutes before removing."],"Frozen berries work too."),
+R("pumpkinbread","baking","Whole wheat pumpkin bread","Warmly spiced",75,10,"slices","Easy","Vitamin A",[[1.75,"cup{s} whole wheat flour"],[1,"cup{s} pumpkin purée"],[2,"egg{s}"],[.33,"cup{s} oil"],[.5,"cup{s} maple syrup"],[1,"tsp baking soda"],[2,"tsp pumpkin spice"]],["Heat the oven to 350°F (175°C) and line a loaf pan.","In a large bowl, whisk the pumpkin, oil and maple syrup until smooth.","Beat in the eggs one at a time.","In a second bowl, mix the flour, baking soda, pumpkin spice and a pinch of salt.","Fold the dry ingredients into the wet until just combined.","Scrape into the pan and level the top.","Bake 50 to 60 minutes, covering with foil if it browns early.","Cool 15 minutes in the pan, then turn out."],"Use plain purée, not pie filling."),
+R("yogurtcake","baking","Lemon yogurt cake","Light and zingy",60,10,"slices","Medium","Calcium",[[1.5,"cup{s} flour"],[1,"cup{s} Greek yogurt"],[.5,"cup{s} sugar"],[2,"egg{s}"],[.25,"cup{s} olive oil"],[2,"lemon{s}, zested"],[2,"tsp baking powder"]],["Heat the oven to 350°F (175°C) and line a loaf pan.","Rub the lemon zest into the sugar with your fingertips until fragrant.","Whisk in the eggs until pale.","Add the yogurt and olive oil and whisk until smooth.","Sift in the flour and baking powder.","Fold gently until no dry flour shows.","Pour into the pan.","Bake 40 to 45 minutes, until a skewer comes out clean.","Cool 10 minutes, then lift onto a rack and cool fully."],"Cool before slicing."),
+R("flaxcrackers","baking","Seed crackers","Crisp and nutty",70,8,"servings","Easy","Omega-3",[[.5,"cup{s} flaxseed"],[.25,"cup{s} chia seeds"],[.5,"cup{s} sunflower seeds"],[.75,"cup{s} water"],[.5,"tsp salt"]],["In a bowl, stir the flaxseed, chia, sunflower seeds and salt.","Pour in the water and stir well.","Soak 15 minutes until thick and gel-like.","Meanwhile, heat the oven to 325°F (165°C) and line a tray.","Spread the mixture very thinly with a wet spatula, leaving no holes.","Bake 25 minutes, then score into squares.","Bake 25 minutes more, until dry and crisp.","Cool completely before breaking apart."],"Score halfway for neat squares."),
+R("sweetpotatobrownies","baking","Sweet potato brownies","Fudgy, with hidden veg",45,12,"squares","Medium","Potassium",[[1.5,"cup{s} mashed sweet potato"],[.5,"cup{s} almond butter"],[.33,"cup{s} cocoa powder"],[.33,"cup{s} maple syrup"],[2,"egg{s}"]],["Cook and mash the sweet potato ahead and let it cool.","Heat the oven to 350°F (175°C) and line an 8 in tin.","In a bowl, beat the sweet potato with the almond butter until smooth.","Beat in the maple syrup, then the eggs one at a time.","Sift in the cocoa with a pinch of salt and mix until no streaks remain.","Spread in the tin.","Bake 25 to 30 minutes, until the center is just set.","Cool fully and chill before cutting."],"Chill for a fudgier texture."),
+R("ryebread","baking","Caraway rye bread","Dense and tangy",210,12,"slices","Hard","Whole grains",[[1.5,"cup{s} rye flour"],[1.5,"cup{s} bread flour"],[2,"tsp instant yeast"],[1.5,"tsp salt"],[1.25,"cup{s} warm water"],[2,"tsp caraway seeds"]],["Stir the yeast into the warm water and wait 5 minutes.","In a large bowl, mix both flours, the salt and caraway seeds.","Pour in the yeast water and mix into a sticky dough.","Knead 8 minutes with lightly oiled hands.","Cover and leave until doubled, about 1.5 hours.","Shape into a round or oval on a lined tray.","Cover and rise 45 minutes; heat the oven to 400°F (200°C) near the end.","Slash the top and bake 35 minutes.","Cool completely before slicing."],"Rye dough stays sticky."),
+R("applecrisp","baking","Oat apple crisp","Cozy dessert",50,6,"servings","Easy","Fiber",[[5,"apple{s}, sliced"],[1,"cup{s} rolled oats"],[.25,"cup{s} whole wheat flour"],[3,"tbsp maple syrup"],[3,"tbsp olive oil"],[2,"tsp cinnamon"]],["Heat the oven to 350°F (175°C).","Slice the apples, leaving the peel on.","Toss them in the baking dish with half the cinnamon.","In a bowl, mix the oats, flour, remaining cinnamon and a pinch of salt.","Drizzle in the maple syrup and oil and rub with your fingers into clumps.","Scatter the topping over the apples without pressing down.","Bake 35 to 40 minutes, until golden and bubbling at the edges.","Rest 10 minutes before serving."],"Leave the peel on."),
+R("spinachquiche","baking","Crustless spinach quiche","Savory and simple",50,6,"slices","Easy","Protein",[[6,"egg{s}"],[1,"cup{s} milk"],[3,"cup{s} spinach"],[.75,"cup{s} grated cheese"],[1,"onion{s}, chopped"]],["Heat the oven to 375°F (190°C) and grease a pie dish.","Chop the onion.","Cook it in a little oil until soft, then add the spinach until wilted.","Press out any liquid and spread the vegetables in the dish.","Scatter the cheese over them.","Whisk the eggs, then the milk, salt and pepper.","Pour gently into the dish.","Bake 35 minutes, until the center is just set.","Rest 10 minutes and slice."],"The center should be just set."),
+R("pitabread","baking","Whole wheat pita","Watch them puff",120,8,"pitas","Hard","Whole grains",[[3,"cup{s} whole wheat flour"],[2,"tsp instant yeast"],[1,"tsp salt"],[1.25,"cup{s} warm water"],[1,"tbsp olive oil"]],["Stir the yeast into the warm water and wait 5 minutes.","Add the oil, then the flour and salt.","Knead 8 minutes into a smooth, soft dough.","Cover and rise 1 hour, until doubled.","Heat the oven to 475°F (245°C) with a tray inside.","Divide the dough, roll into balls and rest 10 minutes.","Roll each into an even round about the thickness of two coins.","Place on the hot tray and bake 4 to 5 minutes until puffed.","Wrap in a towel to keep soft."],"Even rolling helps them puff."),
+R("bananacookies","baking","Banana oat cookies","Three main ingredients",25,12,"cookies","Easy","Potassium",[[2,"ripe banana{s}"],[1.5,"cup{s} rolled oats"],[.25,"cup{s} dark chocolate chips"]],["Heat the oven to 350°F (175°C) and line a tray.","Mash the bananas in a bowl until almost smooth.","Stir in the oats until coated.","Fold in the chocolate chips.","Let stand 5 minutes so the oats absorb moisture.","Scoop onto the tray and flatten each with a wet fork.","Bake 15 minutes, until the edges are golden.","Cool on the tray for 5 minutes."],"They keep their shape, so flatten first."),
+R("date_bars","baking","Date and oat squares","Jammy middle",55,12,"squares","Medium","Fiber",[[2,"cup{s} dates, chopped"],[.75,"cup{s} water"],[1.5,"cup{s} rolled oats"],[1,"cup{s} whole wheat flour"],[.33,"cup{s} oil"],[.25,"cup{s} maple syrup"]],["Heat the oven to 350°F (175°C) and line a square tin.","Simmer the chopped dates with the water for about 8 minutes, stirring, until thick and jammy; let cool.","Meanwhile, mix the oats, flour and a pinch of salt.","Stir in the oil and maple syrup until crumbly.","Press half the crumbs firmly into the tin.","Spread the date filling evenly over the base.","Sprinkle the rest of the crumbs on top and press lightly.","Bake 30 minutes until golden, then cool completely before cutting."],"Cool completely before cutting."),
+R("cornbread","baking","Honey cornbread","Golden and tender",35,9,"squares","Easy","B vitamins",[[1,"cup{s} cornmeal"],[1,"cup{s} whole wheat flour"],[1,"cup{s} buttermilk"],[1,"egg{s}"],[.25,"cup{s} oil"],[2,"tbsp honey"],[1,"tbsp baking powder"]],["Heat the oven to 400°F (200°C) and put a greased tin in to warm.","In a large bowl, whisk the cornmeal, flour, baking powder and a pinch of salt.","In a jug, whisk the buttermilk, egg, oil and honey.","Pour the wet into the dry.","Stir just until combined; small lumps are fine.","Carefully take out the hot tin and pour in the batter.","Bake 20 minutes, until golden and a toothpick comes out clean.","Cool 10 minutes and cut into squares."],"A hot pan gives a crisp edge."),
+R("scones","baking","Whole wheat berry scones","Flaky and fruity",35,8,"scones","Medium","Whole grains",[[2,"cup{s} whole wheat flour"],[1,"tbsp baking powder"],[5,"tbsp cold butter"],[.66,"cup{s} milk"],[2,"tbsp sugar"],[.75,"cup{s} raspberries"]],["Heat the oven to 400°F (200°C) and line a tray.","Mix the flour, sugar, baking powder and a pinch of salt.","Cut the cold butter into small cubes and rub it in with your fingertips until it looks like breadcrumbs.","Pour in most of the milk and stir with a knife until it clumps.","Add the raspberries and bring together gently, handling as little as possible.","Pat into a thick round on a floured surface and cut into wedges.","Set on the tray and brush with the remaining milk.","Bake 18 minutes, until risen and golden."],"Keep everything cold."),
+R("granola","baking","Homemade almond granola","Clusters for yogurt",40,10,"servings","Easy","Magnesium",[[3,"cup{s} rolled oats"],[1,"cup{s} almonds"],[.25,"cup{s} maple syrup"],[.25,"cup{s} oil"],[1,"tsp cinnamon"]],["Heat the oven to 325°F (165°C) and line a tray.","Roughly chop the almonds.","In a large bowl, mix the oats, almonds, cinnamon and a pinch of salt.","Whisk the oil and maple syrup together.","Pour over the oats and stir until everything glistens.","Spread on the tray and press down firmly with a spatula.","Bake 25 to 30 minutes, turning the tray once, without stirring.","Cool completely, then break into clusters."],"Don’t stir while cooling."),
+R("meringues","baking","Berry meringue kisses","Crisp and airy",110,20,"meringues","Hard","Low fat",[[3,"egg white{s}"],[.66,"cup{s} sugar"],[1,"cup{s} berries, to serve"]],["Heat the oven to 225°F (110°C) and line two trays.","Wipe a bowl and whisk until spotless and dry.","Whisk the egg whites until foamy, then to soft peaks.","Add the sugar a spoonful at a time, whisking well after each.","Keep whisking until thick, glossy and no grains can be felt.","Pipe or spoon small kisses onto the trays.","Bake 90 minutes without opening the door.","Turn off the oven and let them cool inside, then serve with the berries."],"Use a spotless bowl."),
+R("beetcake","baking","Chocolate beet cake","Deep and moist",70,10,"slices","Hard","Folate",[[1.5,"cup{s} beet purée"],[1.25,"cup{s} flour"],[.5,"cup{s} cocoa powder"],[.75,"cup{s} sugar"],[3,"egg{s}"],[.5,"cup{s} oil"],[1.5,"tsp baking soda"]],["Cook, peel and blend the beets into a smooth purée, then cool.","Heat the oven to 350°F (175°C) and line a loaf pan.","Whisk the eggs and sugar until slightly pale.","Whisk in the oil, then the beet purée.","Sift the flour, cocoa, baking soda and a pinch of salt over the bowl.","Fold gently until just combined.","Pour into the pan.","Bake 40 minutes, until a skewer comes out with a few moist crumbs.","Cool in the pan 15 minutes before turning out."],"Cooked, peeled beets blend smoothest."),
+R("pizzadough","baking","Whole wheat veggie pizza","From scratch",120,8,"slices","Hard","Vegetables",[[2,"cup{s} whole wheat flour"],[1.5,"tsp instant yeast"],[.75,"cup{s} warm water"],[.5,"cup{s} tomato sauce"],[1,"cup{s} mozzarella"],[2,"cup{s} sliced vegetables"]],["Stir the yeast into the warm water and wait 5 minutes.","Add the flour and a pinch of salt and mix into a dough.","Knead 8 minutes until smooth and elastic.","Cover and rise 1 hour.","Meanwhile, slice the vegetables and pat them dry.","Heat the oven to 475°F (245°C) with a tray inside.","Stretch the dough on floured parchment from the center outward.","Spread the sauce, leaving a border, then add cheese and vegetables.","Slide onto the hot tray and bake 12 to 15 minutes, until the crust is browned."],"Pat wet vegetables dry."),
+R("cheesecakecups","baking","Ricotta cheesecake cups","Small and creamy",45,6,"cups","Medium","Calcium",[[2,"cup{s} ricotta"],[2,"egg{s}"],[.25,"cup{s} honey"],[1,"tsp vanilla"],[1,"cup{s} strawberries"]],["Heat the oven to 325°F (165°C).","Set the ramekins in a deep baking tray.","Blend the ricotta until smooth.","Add the honey and vanilla, then the eggs one at a time, blending only briefly.","Divide between the ramekins.","Pour hot water into the tray to come halfway up the sides.","Bake 30 minutes, until the centers still wobble slightly.","Cool, then chill, and top with sliced strawberries to serve."],"The centers should wobble slightly."),
+R("almondcake","baking","Orange almond cake","Naturally flour free",75,10,"slices","Medium","Vitamin E",[[2.5,"cup{s} ground almonds"],[4,"egg{s}"],[.5,"cup{s} honey"],[2,"orange{s}, zested"],[1,"tsp baking powder"]],["Heat the oven to 325°F (165°C) and line a round tin.","Zest the oranges.","Whisk the eggs and honey for about 4 minutes, until pale and thick.","Stir in the zest.","Mix the ground almonds and baking powder.","Fold them into the eggs in two parts, keeping as much air as possible.","Pour into the tin.","Bake 45 minutes, covering loosely with foil if it browns early.","Cool completely in the tin."],"Cover if it browns early."),
+
+R("watermelonmint","drinks","Watermelon mint cooler","Summer in a glass",10,4,"glasses","Easy","Hydration",[[6,"cup{s} watermelon cubes"],[1,"lime{s}, juiced"],[0,"Mint and ice"]],["Chill the watermelon first.","Cut it into cubes and pick out any seeds.","Juice the lime.","Blend the watermelon and lime juice for 30 seconds.","Strain through a sieve if you prefer it smooth.","Fill glasses with ice and a few torn mint leaves.","Pour over, stir and serve."],"Chill the fruit first."),
+R("carrotginger","drinks","Carrot orange ginger blend","Sunny and sharp",10,2,"glasses","Easy","Vitamin A",[[2,"carrot{s}, chopped"],[2,"orange{s}, peeled"],[1,"tsp grated ginger"],[1,"cup{s} water"]],["Scrub and chop the carrots into small pieces.","Peel the oranges and remove any seeds.","Grate the ginger.","Put the water and oranges in the blender first.","Add the carrots and ginger.","Blend on high for 2 minutes until very smooth.","Strain if you like, pressing with a spoon, and serve cold."],"A high-speed blender helps."),
+R("cocoabanana","drinks","Cocoa banana smoothie","Like a milkshake",5,2,"glasses","Easy","Magnesium",[[2,"banana{s}, frozen"],[2,"tbsp cocoa powder"],[1.5,"cup{s} milk"],[1,"tbsp almond butter"]],["Use bananas you peeled and froze ahead.","Pour the milk into the blender.","Add the cocoa and almond butter.","Blend 10 seconds so the cocoa mixes in.","Add the banana pieces.","Blend until thick and creamy.","Serve at once."],"Freeze bananas peeled."),
+R("matchalatte","drinks","Matcha soy latte","Grassy and creamy",5,1,"mugs","Medium","Antioxidants",[[1,"tsp matcha"],[2,"tbsp hot water"],[1,"cup{s} soy milk"],[1,"tsp maple syrup"]],["Sift the matcha into a mug to remove lumps.","Add water that has boiled and cooled for a few minutes.","Whisk briskly in a zigzag until frothy and no powder remains.","Stir in the maple syrup.","Warm the soy milk in a pan until steaming, then whisk it to foam.","Pour the milk into the mug, spooning the foam on top."],"Water just off the boil avoids bitterness."),
+R("gingertea","drinks","Fresh ginger lemon tea","Warming",15,2,"mugs","Easy","Vitamin C",[[2,"cup{s} water"],[2,"tbsp sliced ginger"],[1,"lemon{s}, juiced"],[2,"tsp honey"]],["Slice the ginger thinly; no need to peel.","Put the water and ginger in a small pot.","Bring to a boil, then lower the heat.","Cover and simmer 10 minutes.","While it simmers, juice the lemon.","Strain into mugs.","Stir in the lemon juice and honey, taste and serve."],"No need to peel the ginger."),
+R("mintlassi","drinks","Cucumber mint lassi","Cool and savory",5,2,"glasses","Easy","Probiotics",[[1,"cup{s} plain yogurt"],[1,"cup{s} cold water"],[.5,"cucumber{s}"],[10,"mint leaves"],[0,"Salt and cumin"]],["Peel the cucumber if the skin is thick, then chop it.","Toast a pinch of cumin in a dry pan until fragrant.","Put the yogurt and water in the blender.","Add the cucumber, mint, salt and cumin.","Blend until smooth and frothy.","Pour over ice and top with a mint leaf."],"Toast the cumin for more flavor."),
+R("mangolassi","drinks","Mango yogurt lassi","Sweet and thick",5,2,"glasses","Easy","Calcium",[[1.5,"cup{s} mango"],[1,"cup{s} plain yogurt"],[.5,"cup{s} milk"],[0,"Cardamom"]],["Peel and chop the mango, or thaw frozen mango slightly.","Put the yogurt in the blender first.","Add the milk.","Add the mango and a pinch of cardamom.","Blend 1 minute until completely smooth.","Chill 10 minutes, then pour and dust with cardamom."],"Ripe mango needs no sugar."),
+R("beetberry","drinks","Beet berry smoothie","Deep pink",10,2,"glasses","Easy","Folate",[[1,"cooked beet{s}"],[1.5,"cup{s} frozen berries"],[1,"banana{s}"],[1.5,"cup{s} water"]],["Use a cooked, cooled and peeled beet, cut into chunks.","Pour the water into the blender.","Add the beet and blend until there are no lumps.","Add the banana.","Add the frozen berries last.","Blend until smooth, adding water if needed, and serve."],"Add lemon to brighten."),
+R("pineapplegreen","drinks","Pineapple kale smoothie","Tropical greens",5,2,"glasses","Easy","Vitamin K",[[2,"cup{s} kale, stems removed"],[1.5,"cup{s} frozen pineapple"],[1,"banana{s}"],[1.5,"cup{s} water"]],["Strip the kale leaves from the stems and tear them up.","Put the water and kale in the blender.","Blend 1 minute until the water is bright green and smooth.","Add the banana.","Add the frozen pineapple.","Blend again until thick and even, then pour."],"Frozen fruit keeps it cold."),
+R("sparklingberry","drinks","Sparkling berry fizz","A soda swap",10,4,"glasses","Easy","Hydration",[[1,"cup{s} raspberries"],[1,"tbsp lime juice"],[4,"cup{s} sparkling water"]],["Chill the sparkling water and glasses.","Rinse the raspberries.","Mash them with the lime juice in a jug until juicy.","Rest 5 minutes.","Strain if you don't want seeds.","Spoon into the glasses.","Add ice, then pour the sparkling water slowly and stir once."],"Add water gently to keep the fizz."),
+R("orangecarrotwater","drinks","Orange rosemary water","Fragrant and light",65,6,"glasses","Easy","Hydration",[[6,"cup{s} water"],[1,"orange{s}, sliced"],[2,"rosemary sprig{s}"]],["Wash the orange and rosemary.","Slice the orange into thin rounds.","Rub the rosemary sprigs between your fingers to release their oils.","Put the rosemary and orange in a jug.","Pour in the water.","Chill 1 hour and serve over ice."],"Bruise the rosemary first."),
+R("chaitea","drinks","Spiced milk chai","Cozy and aromatic",25,2,"mugs","Medium","Calcium",[[1,"cup{s} water"],[1,"cup{s} milk"],[2,"black tea bag{s}"],[1,"cinnamon stick{s}"],[4,"cardamom pod{s}"],[1,"tbsp sliced ginger"]],["Crush the cardamom pods lightly and slice the ginger.","Put the water, cinnamon, cardamom and ginger in a pot.","Bring to a boil, then simmer 10 minutes.","Add the tea bags and milk.","Warm 4 minutes, watching so it doesn't boil over.","Remove the tea bags.","Strain into mugs and serve."],"Don’t let it boil over."),
+R("tartcherry","drinks","Tart cherry evening spritz","Ruby and calm",5,2,"glasses","Easy","Antioxidants",[[1,"cup{s} tart cherry juice"],[1.5,"cup{s} sparkling water"],[1,"tbsp lime juice"]],["Chill the juice and sparkling water.","Fill the glasses with ice.","Pour the cherry juice in first.","Add the lime juice and stir.","Top slowly with sparkling water.","Stir once from the bottom and serve."],"Pick juice with no added sugar."),
+R("oatmilk","drinks","Homemade oat milk","Mild and creamy",10,4,"glasses","Easy","Fiber",[[1,"cup{s} rolled oats"],[4,"cup{s} cold water"],[0,"Pinch of salt"]],["Use very cold water.","Put the oats, water and salt in a blender.","Blend for only 30 seconds.","Set a fine cloth or sieve over a jug.","Pour through and let it drip without squeezing hard.","Strain a second time for a smoother drink.","Chill and shake before serving."],"Over-blending makes it slimy."),
+R("tomatojuice","drinks","Fresh tomato vegetable juice","Savory and bright",40,4,"glasses","Medium","Lycopene",[[6,"tomato{es}, chopped"],[1,"celery stalk{s}"],[1,"carrot{s}"],[1,"tbsp lemon juice"],[0,"Salt and pepper"]],["Chop the tomatoes, celery and carrot.","Put them in a pot over medium heat.","Cover and cook 5 minutes until the tomatoes release juice.","Uncover and simmer 15 minutes, stirring now and then.","Cool slightly, then blend until smooth.","Strain through a sieve, pressing with a spoon.","Chill, then stir in the lemon juice, salt and pepper."],"Ripe tomatoes matter most."),
+R("kiwispinach","drinks","Kiwi lime refresher","Tangy and green",5,2,"glasses","Easy","Vitamin C",[[3,"kiwi{s}, peeled"],[1,"lime{s}, juiced"],[1.5,"cup{s} water"],[1,"tsp honey"]],["Peel the kiwis and halve them.","Juice the lime.","Put the water and lime juice in the blender.","Add the honey and kiwi.","Pulse in short bursts until just blended, keeping the seeds whole.","Fill glasses with ice and pour over."],"Over-blending turns seeds bitter."),
+R("peanutshake","drinks","Peanut berry protein shake","Post-workout",5,1,"glasses","Easy","Protein",[[1,"cup{s} milk"],[.5,"cup{s} Greek yogurt"],[1,"tbsp peanut butter"],[1,"cup{s} frozen strawberries"]],["Pour the milk into the blender.","Add the yogurt and peanut butter.","Blend 15 seconds to mix in the peanut butter.","Add the frozen strawberries.","Blend until smooth and thick.","Add a splash of water if needed and drink soon after."],"Add water to thin."),
+R("kombuchafizz","drinks","Ginger kombucha mocktail","Lively and tart",5,2,"glasses","Easy","Probiotics",[[2,"cup{s} ginger kombucha"],[.5,"cup{s} pomegranate juice"],[0,"Lime wedges and ice"]],["Chill the kombucha and pomegranate juice.","Cut the lime into wedges.","Fill each glass with ice.","Pour in the pomegranate juice.","Top slowly with kombucha, tilting the glass to keep the bubbles.","Stir gently once and add a lime wedge."],"Kombucha has trace alcohol and some caffeine."),
+R("horchata","drinks","Cinnamon rice drink","Silky and sweet",250,4,"glasses","Hard","Energy",[[.75,"cup{s} white rice"],[1,"cinnamon stick{s}"],[4,"cup{s} water"],[3,"tbsp maple syrup"]],["Rinse the rice.","Put the rice and cinnamon stick in a bowl with half the water.","Soak 4 hours.","Break the cinnamon into pieces and blend it with the rice and soaking water for 2 minutes.","Add the remaining water and blend briefly.","Strain through a fine cloth into a jug, then strain again.","Stir in the maple syrup, chill and stir well before pouring over ice."],"Stir before serving."),
+R("coldbrewtea","drinks","Peach cold brew green tea","Smooth, never bitter",370,4,"glasses","Easy","Antioxidants",[[4,"cup{s} cold water"],[4,"green tea bag{s}"],[1,"peach{es}, sliced"]],["Wash the peach and slice it, discarding the pit.","Put the peach slices in a large jug.","Add the tea bags, hanging the strings over the edge.","Pour in the cold water.","Cover and chill 6 hours.","Lift out the bags without squeezing.","Serve over ice with a slice of peach."],"Cold steeping keeps it sweet.")
+,
+R("turkeysandwich","meals","Turkey avocado sandwich","Fresh and filling",10,2,"sandwiches","Easy","Lean protein",[[4,"slice{s} whole grain bread"],[6,"oz sliced turkey breast"],[1,"avocado{s}"],[1,"tomato{es}, sliced"],[2,"lettuce lea{ves}"],[2,"tsp mustard"]],["Wash and dry the lettuce and slice the tomato.","Toast the bread lightly if you like.","Mash the avocado with a pinch of salt.","Spread mustard on half the slices and avocado on the others.","Layer lettuce first, then turkey, then tomato.","Top with the avocado slices of bread, press gently and cut in half."],"Choose low-sodium turkey if you can."),
+R("chickpeasandwich","meals","Smashed chickpea salad sandwich","Creamy and plant based",15,2,"sandwiches","Easy","Fiber",[[1,"can{s} (15 oz) chickpeas, drained"],[2,"tbsp tahini"],[1,"tbsp lemon juice"],[1,"celery stalk{s}, chopped"],[4,"slice{s} whole grain bread"],[2,"lettuce lea{ves}"]],["Drain and rinse the chickpeas and finely chop the celery.","Put the chickpeas in a bowl and mash with a fork, leaving some chunks.","Add the tahini and lemon juice and mix until creamy, adding a splash of water if dry.","Stir in the celery, salt and pepper.","Lay out the bread and put lettuce on half the slices.","Pile on the filling, close and cut in half."],"Leave some chickpeas chunky."),
+R("eggsandwich","meals","Yogurt egg salad sandwich","A lighter classic",20,2,"sandwiches","Easy","Choline",[[4,"egg{s}"],[.25,"cup{s} plain Greek yogurt"],[1,"tsp Dijon mustard"],[4,"slice{s} whole wheat bread"],[1,"cup{s} arugula"]],["Put the eggs in a pot, cover with cold water and bring to a boil.","Simmer 10 minutes.","Move to ice water for 5 minutes, then peel.","Chop the eggs into small pieces.","In a bowl, stir the yogurt and mustard together first, then fold in the eggs and season.","Lay arugula on half the bread, spread the egg salad over it and close the sandwiches."],"Chill the eggs before chopping."),
+R("tunamelt","meals","Open-face tuna melt sandwich","Warm and cheesy",15,2,"sandwiches","Easy","Protein",[[2,"can{s} (5 oz) tuna, drained"],[3,"tbsp plain Greek yogurt"],[1,"celery stalk{s}, chopped"],[2,"slice{s} whole grain bread"],[.5,"cup{s} shredded cheddar"]],["Set the broiler to high with a rack near the top.","Drain the tuna and finely chop the celery.","Mix the tuna with the yogurt, then stir in the celery and pepper.","Toast the bread until just golden.","Set it on a tray and spread the tuna right to the edges.","Scatter the cheese on top.","Broil about 3 minutes, watching closely, until bubbling."],"Watch closely under the broiler."),
+R("capresesandwich","meals","Caprese pesto sandwich","Basil, tomato and mozzarella",10,2,"sandwiches","Easy","Calcium",[[1,"small whole wheat baguette{s}"],[2,"tbsp pesto"],[4,"oz fresh mozzarella, sliced"],[2,"tomato{es}, sliced"],[0,"Basil leaves"]],["Slice the mozzarella and tomatoes and pat both dry.","Salt the tomato slices lightly.","Split the baguette lengthwise and halve it into portions.","Spread pesto on both cut sides.","Layer mozzarella first, then tomato, then basil leaves.","Close, press down firmly and cut to serve."],"Salt the tomato slices lightly."),
+R("hummussandwich","meals","Hummus veggie stack sandwich","Crunchy and colorful",10,2,"sandwiches","Easy","Vegetables",[[4,"slice{s} whole grain bread"],[.5,"cup{s} hummus"],[1,"carrot{s}, grated"],[.5,"cucumber{s}, sliced"],[1,"red pepper{s}, sliced"],[1,"cup{s} spinach"]],["Grate the carrot and slice the cucumber and pepper thinly.","Pat the cucumber dry.","Spread hummus on every slice of bread, right to the edges.","On half the slices, layer spinach, then carrot, cucumber and pepper.","Season with a little pepper.","Close with the other slices, press gently and cut in half."],"Hummus on both sides keeps the bread from going soggy."),
+R("salmonsandwich","meals","Salmon cucumber sandwich","Bright with dill",10,2,"sandwiches","Easy","Omega-3",[[1,"can{s} (6 oz) salmon, drained"],[3,"tbsp plain Greek yogurt"],[1,"tsp dill"],[.5,"cucumber{s}, sliced"],[4,"slice{s} rye bread"]],["Drain the salmon and remove any skin you don't want.","Flake it into a bowl with a fork.","Add the yogurt and dill and mix until spreadable.","Slice the cucumber thinly and pat it dry.","Spread the salmon on half the bread.","Overlap the cucumber slices on top, close and cut in half."],"A squeeze of lemon lifts it."),
+R("chickensandwich","meals","Grilled chicken pepper sandwich","Smoky and hearty",35,4,"sandwiches","Medium","Lean protein",[[1,"lb chicken breast"],[2,"red pepper{s}, sliced"],[1,"tbsp olive oil"],[1,"tsp smoked paprika"],[4,"whole wheat bun{s}"],[2,"cup{s} spinach"]],["Slice the peppers and pat the chicken dry.","If the chicken breasts are thick, slice or pound them to an even thickness.","Rub with the oil, paprika and salt.","Heat a grill or grill pan to medium-high.","Cook the chicken 6 to 8 minutes per side, until it reaches 165°F (74°C).","Grill the peppers alongside until soft and lightly charred.","Rest the chicken 5 minutes while you toast the buns.","Slice the chicken and fill the buns with spinach, chicken and peppers."],"Rest the chicken 5 minutes before slicing.")
+
+];
+
+const app = document.getElementById("app");
+let query = "", servings = {}, checked = {};
+const time = m => m < 60 ? m+" min" : Math.floor(m/60)+" hr"+(m%60 ? " "+m%60+" min" : "");
+function qty(n){
+  if(n >= 20) return String(Math.round(n));
+  const fr = [[0,""],[.125,"⅛"],[.25,"¼"],[.333,"⅓"],[.5,"½"],[.667,"⅔"],[.75,"¾"],[1,""]];
+  let w = Math.floor(n);
+  const best = fr.reduce((a,b)=>Math.abs(b[0]-(n-w)) < Math.abs(a[0]-(n-w)) ? b : a);
+  if(best[0]===1) w++;
+  return ((w || "") + best[1]) || "⅛";
+}
+// Scales the amount and any gram count in brackets; {s} marks a plural ending.
+function ingredient([amount,text],f){
+  if(!amount) return text;
+  const v = amount*f;
+  text = text.replace(/\((about )?(\d+) (g|lemons)\)/, (m,a,x,u) => `(${a||""}${Math.round(x*f)} ${u})`)
+    .replace(/\{(\w+)\}/g, (m,end) => v > 1 ? end : end==="ves" ? "f" : "");
+  // A range such as 4–6 keeps both ends in step.
+  text = text.replace(/^–(\d+)/, (m,high) => "–"+qty(high*f));
+  return qty(v)+(text[0]==="–" ? "" : " ")+text;
+}
+const homeLink = `<a class="home" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg></a>`;
+const icon = k => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CATS[k].icon}</svg>`;
+const tags = r => `<span class="tags"><span class="tag ${r.level.toLowerCase()}">${r.level}</span><span class="tag">${r.focus}</span></span>`;
+let saved = new Set();
+try { saved = new Set(JSON.parse(localStorage.getItem("savedRecipes")) || []); } catch {}
+const saveBox = r => `<label class="save">Save <input type="checkbox" data-save="${r.id}" ${saved.has(r.id)?"checked":""} aria-label="Save ${r.name}"></label>`;
+const removeButton = r => `<button class="save remove" data-remove="${r.id}" aria-label="Remove ${r.name} from Saved">Remove</button>`;
+const rows = (list, side=saveBox) => list.map(r=>`<li class="${r.cat}"><a href="#${r.id}"><div><h3>${r.name}</h3><small>${r.note}</small>${tags(r)}</div><span class="time">${time(r.mins)}</span></a>${side(r)}</li>`).join("");
+function savedPage(){
+  const list = RECIPES.filter(r => saved.has(r.id));
+  app.innerHTML = `${homeLink}<div class="saved"><div class="banner"><h1>Saved</h1><p>${list.length} saved recipe${list.length===1?"":"s"}</p></div></div>
+  ${list.length ? `<ul class="list">${rows(list, removeButton)}</ul>` : `<p class="lede">Nothing saved yet. Tick “Save” next to any recipe.</p>`}`;
+}
+
+// A time such as "30", "30 min", "under 1 hr" means "takes that long or less". Other words must all match.
+function matches(r,q){
+  let limit = Infinity;
+  const words = q.replace(/(?:\b(?:under|in)\s+)?\b(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)?(?=\s|$)/g,
+    (m,n,u) => { limit = n * (u && u[0]==="h" ? 60 : 1); return " "; }).split(/\s+/).filter(Boolean);
+  const text = (r.name+" "+r.note+" "+r.focus+" "+r.ing.map(i=>i[1]).join(" ")).toLowerCase();
+  // A section name keeps only that section, and a difficulty only that level.
+  const section = w => ({snack:"snacks",snacks:"snacks",meal:"meals",meals:"meals",baking:"baking",drink:"drinks",drinks:"drinks",breakfast:"breakfast",breakfasts:"breakfast"})[w];
+  return r.mins <= limit && words.every(w => section(w) ? r.cat===section(w) : /^(easy|medium|hard)$/.test(w) ? r.level.toLowerCase()===w : text.includes(w));
+}
+function results(){
+  const q = query.trim().toLowerCase();
+  const box = document.getElementById("results"), tiles = document.getElementById("tiles");
+  tiles.hidden = !!q; tiles.style.display = q ? "none" : "";
+  document.getElementById("searchHome").hidden = !q;
+  const found = RECIPES.filter(r => matches(r,q));
+  box.innerHTML = !q ? "" : found.length ? `<ul class="list">${rows(found)}</ul>` : `<p>${RECIPES.length ? "No recipes match. Try a name, a nutrient, “easy” or “20 min”." : "No recipes added yet."}</p>`;
+}
+function home(){
+  app.innerHTML = `<div id="searchHome" hidden>${homeLink}</div><h1>All healthy recipes for you</h1><p class="lede">What will you make first?</p>
+  <input class="search" id="search" type="search" placeholder="Search by name, nutrient, difficulty, or cook time" aria-label="Search by name, nutrient, difficulty, or cook time">
+  <nav class="tiles" id="tiles">${Object.entries(CATS).map(([k,c])=>`<a class="tile ${k}" href="#${k}">${icon(k)}<div><strong>${c.name}</strong></div></a>`).join("")}<a class="tile saved" href="#saved"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M18 8h28v48L32 44 18 56Z"/></svg><div><strong>Saved</strong></div></a></nav>
+  <div id="results" aria-live="polite"></div>`;
+  const s = document.getElementById("search");
+  s.value = query; s.oninput = () => { query = s.value; results(); };
+  document.querySelector("#searchHome a").onclick = e => { e.preventDefault(); query = s.value = ""; results(); scrollTo(0,0); };
+  results();
+}
+// What each recipe fits, judged from its ingredients as written.
+// V vegetarian, G vegan, P pescatarian, N nut free, L lactose free, D dairy free, F gluten free,
+// E egg free, S soy free, M sesame free, H fish free, B shellfish free. Oats, soy sauce and unspecified dips or chocolate don't count as safe.
+const DIETS = [["V","Vegetarian"],["G","Vegan"],["P","Pescatarian"],["F","Gluten free"],["D","Dairy free"],["L","Lactose free"],["N","Nut free"],["E","Egg free"],["S","Soy free"],["M","Sesame free"],["H","Fish free"],["B","Shellfish free"]];
+const FITS = {
+  yogurtbark:"VNFPESMHB", edamame:"VGNLPDEHB", applebites:"VGLPDESMHB", hummus:"VGNLFPDESHB", trailmix:"VFPEMHB", kale:"VGNLFPDESMHB", summerrolls:"VGLPDEHB",
+  salmon:"NLFPDESMB", lentilsoup:"VGNLFPDESMHB", quinoabowl:"VGNLFPDESMHB", chickenwrap:"NEMHB", tofustirfry:"VGNLPDEMHB", shakshuka:"VNLFPDSMHB", turkeypeppers:"NFESMHB"
+};
+// What each later snack and meal contains: m meat, f fish, s shellfish, d dairy, e egg, g gluten, n nut, y soy, z sesame, h honey.
+const HAS = {
+  cucumberbites:"fd", avotoast:"gy", energyballs:"gnh", caprese:"d", sweetpotatofries:"", guac:"", whitebeandip:"", cottagebowl:"d", roastbeets:"", fruitskewers:"",
+  eggsnack:"e", seaweedrice:"z", zucchinifritters:"edg", chiapudding:"y", roastpumpkin:"", celeryboats:"", shrimpcups:"s", socca:"", stuffeddates:"n", spanakopita:"deg",
+  chickensoup:"m", greeksalad:"d", sweetpotatochili:"", shrimpzoodles:"s", minestrone:"g", beefbroccoli:"mgy", codtacos:"f", mushroomrisotto:"gd", chickpeacurry:"", turkeymeatballs:"megy",
+  buddhabowl:"z", tunasalad:"f", pestopasta:"gnd", eggfriedquinoa:"egyz", porkapple:"m", sobasalad:"gyn", eggplantbake:"d", lemonorzo:"mg", stuffedsquash:"n", veggieomelet:"ed",
+  turkeysandwich:"mgy", chickpeasandwich:"gyz", eggsandwich:"edgy", tunamelt:"fdgy", capresesandwich:"dngy", hummussandwich:"gyz", salmonsandwich:"fdgy", chickensandwich:"mgy"
+};
+const fitsFrom = h => {
+  const no = x => ![...x].some(c => h.includes(c));
+  return [["V","mfs"],["G","mfsdeh"],["P","m"],["F","g"],["D","d"],["L","d"],["N","n"],["E","e"],["S","y"],["M","z"],["H","f"],["B","s"]].filter(([,x]) => no(x)).map(([k]) => k).join("");
+};
+for(const [id,h] of Object.entries(HAS)) FITS[id] = fitsFrom(h);
+
+// Baking: d dairy, e egg, g gluten (incl. oats), n nut, h honey, r refined sugar (incl. chocolate chips), a yeast.
+const BAKES = {
+  oatmuffins:"gdeh", eggcups:"de", oatbars:"gne", yogurtbread:"gd", carrotcake:"gen", seedbread:"gah", souffle:"de", zucchinimuffins:"ge", blueberryoatcups:"gdeh",
+  pumpkinbread:"ge", yogurtcake:"gder", flaxcrackers:"", sweetpotatobrownies:"ne", ryebread:"ga", applecrisp:"g", spinachquiche:"de", pitabread:"ga", bananacookies:"gdr",
+  date_bars:"g", cornbread:"gdeh", scones:"gdr", granola:"gn", meringues:"er", beetcake:"ger", pizzadough:"gad", cheesecakecups:"deh", almondcake:"neh"
+};
+// Drinks: T hot or C cold, then d dairy, n nut, y soy, h honey, w added sweetener, c caffeine. "Milk or soy milk" counts as both.
+const SIPS = {
+  greensmoothie:"C", kefirsmoothie:"Cd", citruswater:"C", goldenmilk:"Tdyhw", hibiscus:"Chw", almondmilk:"Cnw", oatlatte:"Cdn", watermelonmint:"C", carrotginger:"C",
+  cocoabanana:"Cdnc", matchalatte:"Tywc", gingertea:"Thw", mintlassi:"Cd", mangolassi:"Cd", beetberry:"C", pineapplegreen:"C", sparklingberry:"C", orangecarrotwater:"C",
+  chaitea:"Tdc", tartcherry:"C", oatmilk:"C", tomatojuice:"C", kiwispinach:"Chw", peanutshake:"Cdn", kombuchafizz:"Cc", horchata:"Cw", coldbrewtea:"Cc"
+};
+const lacks = (h,x) => ![...x].some(c => h.includes(c));
+for(const [id,h] of Object.entries(BAKES)) FITS[id] = [["G","deh"],["F","g"],["D","d"],["E","e"],["N","n"],["R","r"],["Y","a"]].filter(([,x]) => lacks(h,x)).map(([k]) => k).join("");
+for(const [id,h] of Object.entries(SIPS)) FITS[id] = h[0] + [["Q","c"],["W","w"],["G","dh"],["D","d"],["N","n"],["S","y"]].filter(([,x]) => lacks(h,x)).map(([k]) => k).join("");
+const OPTIONS = {
+  snacks:DIETS, meals:DIETS,
+  baking:[["G","Vegan"],["F","Gluten free"],["D","Dairy free"],["E","Egg free"],["N","Nut free"],["R","No refined sugar"],["Y","Yeast free"]],
+  drinks:[["T","Hot"],["C","Cold"],["Q","Caffeine free"],["W","No added sweetener"],["G","Vegan"],["D","Dairy free"],["N","Nut free"],["S","Soy free"]],
+  breakfast:[["W","Sweet"],["Y","Savory"],["K","Make ahead"],["C","No cooking"],["V","Vegetarian"],["G","Vegan"],["F","Gluten free"],["D","Dairy free"],["N","Nut free"],["E","Egg free"]]
+};
+const filters = {snacks:[], meals:[], baking:[], drinks:[], breakfast:[]};
+let openMenu = "";
+const sorting = {};
+const LEVELS = ["Easy","Medium","Hard"];
+const GROUPS = {
+  time:{name:"Making time", value:r => r.mins, options:all => all[0]?.cat==="breakfast" ? [
+    ["Under 10 mins", m => m < 10], ["10–20 mins", m => m >= 10 && m <= 20], ["20 mins–1 hr", m => m > 20 && m <= 60], ["Overnight (1 hr+)", m => m > 60]] : [
+    ["Under 15 mins", m => m < 15], ["15–30 mins", m => m >= 15 && m <= 30], ["30 mins–1 hr", m => m > 30 && m <= 60],
+    ["1–1.5 hrs", m => m > 60 && m <= 90], ["1.5 hrs+", m => m > 90]]},
+  nutrient:{name:"Nutrient", value:r => r.focus, options:all => [...new Set(all.map(r=>r.focus))].sort().map(f => [f, v => v===f])},
+  level:{name:"Difficulty level", value:r => LEVELS.indexOf(r.level), options:() => LEVELS.map((l,i) => [l, v => v===i])}
+};
+function category(k){
+  const all = RECIPES.filter(r=>r.cat===k), on = filters[k];
+  const sort = sorting[k] ||= {by:"", time:[], nutrient:[], level:[]};
+  // Ticks within one group widen the list; different groups and the diet filter narrow it.
+  const list = all.filter(r => on.every(d => FITS[r.id]?.includes(d)) && Object.entries(GROUPS).every(([g,G]) =>
+    !sort[g].length || G.options(all).some(([name,test]) => sort[g].includes(name) && test(G.value(r)))));
+  if(sort.by) list.sort((a,b) => { const x = GROUPS[sort.by].value(a), y = GROUPS[sort.by].value(b); return x < y ? -1 : x > y ? 1 : 0; });
+  const picked = sort.time.length + sort.nutrient.length + sort.level.length;
+  const option = (id,name,selected) => `<div class="option"><button class="pick" id="pick${id}" aria-pressed="${selected}">${name}</button><button class="drop" id="drop${id}" aria-label="Unselect ${name}" ${selected?"":"disabled"}>✕</button></div>`;
+  const filterMenu = openMenu!=="filter" ? "" : `<div class="menu">${OPTIONS[k].map(([d,name])=>option(d,name,on.includes(d))).join("")}<p>Check packaged food labels if you have an allergy.</p></div>`;
+  const sortMenu = openMenu!=="sort" ? "" : `<div class="menu"><button class="clear" id="clearSort" ${picked || sort.by ? "" : "disabled"}>Clear all</button>${Object.entries(GROUPS).map(([g,G])=>`<button class="group" id="group-${g}" aria-expanded="${sort.by===g}">${G.name}${sort[g].length?` (${sort[g].length})`:""}</button>${sort.by===g ? `<div class="sub">${G.options(all).map(([name],i)=>option("-"+g+i,name,sort[g].includes(name))).join("")}</div>` : ""}`).join("")}</div>`;
+  const scroll = app.querySelector(".menu")?.scrollTop || 0;
+  app.innerHTML = `${homeLink}<div class="${k}"><div class="banner"><h1>${CATS[k].name}</h1><p>${CATS[k].blurb}</p></div></div>
+  <div class="filter">
+    <button class="toggle" id="sort" aria-expanded="${openMenu==="sort"}">Sort by${picked ? ` (${picked})` : ""} ▾</button>
+    <button class="toggle" id="filter" aria-expanded="${openMenu==="filter"}">Filter${on.length ? ` (${on.length})` : ""} ▾</button>
+    ${sortMenu}${filterMenu}
+  </div>
+  ${list.length ? `<ul class="list">${rows(list)}</ul>` : `<p class="lede">No recipes fit all of these. Press ✕ to unselect one.</p>`}`;
+  const menu = app.querySelector(".menu"); if(menu) menu.scrollTop = scroll;
+  const $ = id => document.getElementById(id);
+  const redraw = id => { category(k); $(id).focus({preventScroll:true}); };
+  for(const m of ["sort","filter"]) $(m).onclick = () => { openMenu = openMenu===m ? "" : m; redraw(m); };
+  if(openMenu==="filter") for(const [d] of OPTIONS[k]){
+    $("pick"+d).onclick = () => { if(!on.includes(d)) on.push(d); redraw("pick"+d); };
+    $("drop"+d).onclick = () => { on.splice(on.indexOf(d),1); redraw("pick"+d); };
+  }
+  if(openMenu==="sort") $("clearSort").onclick = () => { Object.assign(sort, {by:"", time:[], nutrient:[], level:[]}); redraw("sort"); };
+  if(openMenu==="sort") for(const [g,G] of Object.entries(GROUPS)){
+    $("group-"+g).onclick = () => { sort.by = sort.by===g ? "" : g; redraw("group-"+g); };
+    if(sort.by===g) G.options(all).forEach(([name],i) => {
+      const id = "-"+g+i;
+      $("pick"+id).onclick = () => { if(!sort[g].includes(name)) sort[g].push(name); redraw("pick"+id); };
+      $("drop"+id).onclick = () => { sort[g].splice(sort[g].indexOf(name),1); redraw("pick"+id); };
+    });
+  }
+}
+// Common swaps: [ingredient to look for, replacement, swap amount per 1 of the original, only for these recipes].
+// $u keeps the recipe's own unit (cups, tbsp, g and so on). Diet swaps come first; the first three that fit are shown.
+const EGGY = r => r.cat==="baking" && !["eggcups","spinachquiche","souffle","meringues","cheesecakecups"].includes(r.id);
+const SWAPS = [
+  [/soy sauce/, "$u tamari (gluten free, check the label)"],
+  [/egg white/, "tbsp aquafaba, the liquid from canned chickpeas (egg free)", 2],
+  [/^egg/, "tbsp ground flaxseed mixed with 3 tbsp water per egg (egg free)", 1, EGGY],
+  [/^egg/, "cup{s} crumbled firm tofu (egg free)", .25, r => ["shakshuka","eggfriedquinoa"].includes(r.id)],
+  [/^egg/, "cup{s} liquid egg whites (less fat)", .25, r => ["eggcups","spinachquiche","veggieomelet"].includes(r.id)],
+  [/^egg/, "cup{s} cubed firm tofu, seasoned the same way (egg free)", .25, r => r.id==="eggsnack"],
+  [/Greek yogurt|plain yogurt/, "$u unsweetened soy yogurt (dairy free)"],
+  [/kefir/, "$u drinkable soy yogurt (dairy free)"],
+  [/buttermilk/, "$u soy milk with 1 tbsp lemon juice per cup (dairy free)"],
+  [/^(cup\{s\} )?milk/, "$u oat or soy milk (dairy free)"],
+  [/(?<!peanut |almond |seed )\bbutter\b(?! for)/, "$u plant-based butter (dairy free)"],
+  [/(peanut|almond) butter/, "$u sunflower seed butter (nut free)"],
+  [/sunflower seed butter/, "$u almond butter"],
+  [/parmesan/, "$u nutritional yeast (dairy free)", .5],
+  [/feta/, "$u crumbled firm tofu with a squeeze of lemon (dairy free)"],
+  [/cottage cheese|ricotta/, "$u dairy-free ricotta (dairy free)"],
+  [/mozzarella|cheddar|(?<!cottage )cheese/, "$u dairy-free cheese (dairy free)"],
+  [/ground almonds/, "$u ground sunflower seeds (nut free)"],
+  [/walnut halves/, "pecan halves"],
+  [/walnuts|(?<!ground )almonds|pecans|pine nuts/, "$u pumpkin or sunflower seeds (nut free)"],
+  [/cooked chicken/, "$u chickpeas (vegetarian)"],
+  [/ground turkey|lean beef|pork|chicken breast/, "$u extra-firm tofu (vegetarian)"],
+  [/chicken thigh/, "oz extra-firm tofu (vegetarian)", 3],
+  [/chicken broth/, "$u vegetable broth (vegetarian)"],
+  [/shrimp/, "$u extra-firm tofu (shellfish free)"],
+  [/salmon fillet/, "oz extra-firm tofu (fish free)", 5],
+  [/\bcod\b/, "$u extra-firm tofu (fish free)"],
+  [/tuna/, "cup{s} mashed chickpeas (fish free)", .75],
+  [/salmon, drained/, "cup{s} mashed chickpeas (fish free)", 1],
+  [/whole wheat pasta|spaghetti|small pasta|orzo|soba/, "$u gluten-free pasta (gluten free)"],
+  [/barley/, "$u brown rice (gluten free)"],
+  [/rolled oats/, "$u certified gluten-free oats (gluten free)"],
+  [/(?<!chickpea |rye )flour/, "$u gluten-free flour blend (gluten free, texture will differ)"],
+  [/rye flour/, "$u whole wheat flour"],
+  [/corn tortillas/, "large lettuce leaves (lower carb)"],
+  [/whole (grain|wheat) bread|rye bread/, "slice{s} gluten-free bread (gluten free)"],
+  [/wrap\{s\}|bun\{s\}|baguette/, "gluten-free wrap{s} or roll{s} (gluten free)"],
+  [/breadcrumbs/, "$u ground certified gluten-free oats (gluten free)"],
+  [/tahini/, "$u sunflower seed butter (sesame free)"],
+  [/sesame oil/, "$u olive oil (sesame free)"],
+  [/sesame seeds/, "$u poppy seeds (sesame free)"],
+  [/chocolate chips/, "$u dairy-free chocolate chips (dairy free)"],
+  [/honey/, "$u maple syrup (vegan)"],
+  [/maple syrup/, "$u honey (not vegan)"],
+  [/sugar/, "$u coconut sugar (less refined)"],
+  [/^(cup\{s\} )?quinoa|cooked quinoa/, "$u brown rice"],
+  [/spinach/, "$u chopped kale, stems removed"],
+  [/broccoli/, "$u cauliflower florets"],
+  [/^(cup\{s\} )?kale/, "$u spinach"],
+  [/bunch.*kale/, "bunch{es} collard greens"], [/cups?\{s\}.*kale|cup\{s\}.*kale/, "$u chopped collard greens"],
+  [/sweet potato\{es\}/, "cup{s} cubed butternut squash", 2],
+  [/mashed sweet potato/, "$u pumpkin purée"],
+  [/pumpkin purée/, "$u mashed sweet potato"],
+  [/beet purée/, "$u pumpkin purée"],
+  [/beet/, "carrot{s}", 2],
+  [/ripe banana/, "cup{s} unsweetened applesauce", .5, r => r.cat==="baking"],
+  [/^banana/, "cup{s} frozen mango", 1],
+  [/zucchini/, "yellow squash"],
+  [/^(?!.*cranberr).*(strawberr|raspberr|blueberr|berries)/, "$u any other berries"],
+  [/mango/, "$u chopped peaches"],
+  [/pineapple/, "$u mango chunks"],
+  [/watermelon/, "$u cantaloupe cubes"],
+  [/kiwi/, "cup{s} pineapple chunks", .5],
+  [/apple\{s\}/, "pear{s}"],
+  [/dried cranberries|raisins/, "$u chopped dried apricots"],
+  [/^dates/, "dried figs"],
+  [/grated ginger|sliced ginger/, "tsp ground ginger", .5],
+  [/garlic clove/, "tsp garlic powder", .125],
+  [/lemon\{s\}, juiced/, "tbsp bottled lemon juice", 3],
+  [/lemon\{s\}/, "lime{s}"],
+  [/lime\{s\}/, "lemon{s}"],
+  [/lemon juice/, "$u lime juice"],
+  [/lime juice/, "$u lemon juice"],
+  [/orange\{s\}/, "lemon{s}"],
+  [/celery/, "cucumber stick{s}", 1, r => r.id==="celeryboats"],
+  [/celery/, "fennel stalk{s}"],
+  [/cucumber/, "celery stalk{s}", 2],
+  [/bell pepper|pepper\{s\}/, "zucchini"],
+  [/tomato\{es\}/, "cup{s} chopped canned tomatoes", .5],
+  [/mushrooms/, "$u chopped eggplant"],
+  [/edamame/, "$u peas in the pod"],
+  [/pumpkin seeds/, "$u sunflower seeds"],
+  [/sunflower seeds/, "$u pumpkin seeds"],
+  [/nori/, "large lettuce leaves"],
+  [/hibiscus/, "rooibos tea bag{s}"],
+  [/black tea/, "decaf black tea bag{s} (caffeine free)"],
+  [/green tea/, "white tea bag{s}"],
+  [/matcha/, "$u hojicha powder (less caffeine)"],
+  [/coffee/, "$u decaf coffee (caffeine free)"],
+  [/kombucha/, "$u sparkling water with a splash of ginger juice"],
+  [/cherry juice/, "$u pomegranate juice"],
+  [/cocoa/, "$u carob powder (caffeine free)"],
+  [/olive oil|vegetable oil|\boil\b/, "$u avocado oil"],
+  [/white rice/, "$u brown rice (soak longer)"]
+];
+// Further choices, shown after the diet swaps above.
+SWAPS.push(
+  [/soy sauce/, "$u coconut aminos (soy free and gluten free, check the label)"],
+  [/^egg(?!plant)/, "cup{s} unsweetened applesauce (egg free)", .25, r => EGGY(r) && r.id!=="almondcake"],
+  [/Greek yogurt|plain yogurt/, "$u coconut yogurt (dairy free)"],
+  [/kefir/, "$u buttermilk"],
+  [/^(cup\{s\} )?milk/, "$u almond milk (dairy free, not nut free)"],
+  [/cottage cheese/, "$u Greek yogurt"],
+  [/ricotta/, "$u blended cottage cheese"],
+  [/feta/, "$u goat cheese"],
+  [/parmesan/, "$u pecorino"],
+  [/mozzarella(?! balls)/, "$u provolone"],
+  [/cheddar|shredded cheese|grated cheese/, "$u Monterey Jack"],
+  [/peanut butter/, "$u almond butter (contains tree nuts)"],
+  [/almond butter/, "$u peanut butter (contains peanuts)"],
+  [/tahini/, "$u almond butter (sesame free, contains nuts)"],
+  [/honey|maple syrup/, "$u agave syrup (vegan)"],
+  [/sugar(?! snap)/, "$u date sugar"],
+  [/whole wheat flour/, "$u white whole wheat flour (lighter texture)"],
+  [/^cup\{s\} (\(\d+ g\) )?flour|bread flour/, "$u whole wheat flour (denser)"],
+  [/rolled oats/, "$u quinoa flakes"],
+  [/walnuts/, "$u pecans (contains nuts)"],
+  [/pecans/, "$u walnuts (contains nuts)"],
+  [/pumpkin seeds|sunflower seeds|sesame seeds/, "$u hemp seeds"],
+  [/chia seeds/, "$u ground flaxseed", 1, r => r.id!=="chiapudding"],
+  [/flaxseed/, "$u chia seeds"],
+  [/chickpeas/, "$u white beans"],
+  [/black beans/, "$u kidney beans"],
+  [/white beans/, "can{s} chickpeas"],
+  [/red lentils/, "$u yellow split peas (cook longer)"],
+  [/quinoa/, "$u couscous (contains gluten)"],
+  [/cooked (brown |sushi )?rice/, "$u cooked quinoa"],
+  [/spaghetti|whole wheat pasta|soba/, "$u brown rice noodles (gluten free)"],
+  [/ground turkey/, "$u lean ground chicken"],
+  [/chicken breast/, "$u turkey breast"],
+  [/cooked chicken/, "$u cooked turkey"],
+  [/lean beef/, "$u lean ground turkey or turkey strips"],
+  [/pork/, "$u chicken breast (cook to 165°F)"],
+  [/shrimp/, "$u chicken strips (cook to 165°F)"],
+  [/salmon fillet/, "trout fillet{s}"],
+  [/\bcod\b/, "$u tilapia"],
+  [/tofu/, "$u tempeh"],
+  [/turkey breast/, "$u sliced chicken"],
+  [/spinach/, "$u chopped Swiss chard"],
+  [/arugula/, "$u baby spinach"],
+  [/broccoli/, "$u green beans"],
+  [/green beans/, "$u broccoli florets"],
+  [/carrot(?!.*sticks)/, "cup{s} diced butternut squash", .5, r => r.cat==="meals"],
+  [/onion\{s\}(?!.*spring)/, "shallots", 3],
+  [/red onion/, "$u sliced green onion"],
+  [/avocado/, "cup{s} hummus", .5],
+  [/cucumber/, "zucchini", 1],
+  [/(bell|red) pepper/, "carrot{s}", 1],
+  [/tomato\{es\}(?!.*cherry)/, "red pepper{s}", 1, r => r.cat!=="drinks"],
+  [/cherry tomatoes/, "grape tomatoes"],
+  [/\bcorn\b(?! tort)/, "$u peas"],
+  [/peas and carrots/, "$u frozen mixed vegetables"],
+  [/mushrooms/, "$u chopped zucchini"],
+  [/cabbage/, "$u shredded lettuce"],
+  [/lettuce lea/, "cabbage lea{ves}"],
+  [/whole (grain|wheat) bread|rye bread/, "large lettuce lea{ves} (gluten free)"],
+  [/wrap\{s\}/, "large collard leaves (gluten free)"],
+  [/broth/, "$u water with a pinch of dried herbs"],
+  [/Dijon mustard|mustard/, "$u yellow mustard"],
+  [/vinegar/, "$u lemon juice"],
+  [/lemon juice/, "$u apple cider vinegar", 1, r => r.cat!=="drinks"],
+  [/cumin/, "$u ground coriander"],
+  [/paprika|chili powder/, "$u mild chili powder or cayenne to taste", .5],
+  [/curry powder/, "$u garam masala"],
+  [/cinnamon(?! stick)|pumpkin spice/, "$u apple pie spice"],
+  [/turmeric/, "$u curry powder"],
+  [/cocoa/, "$u cacao powder"],
+  [/chocolate chips/, "$u raisins"],
+  [/raisins/, "$u dried cranberries"],
+  [/dates(?!.*pitted$)/, "$u raisins"],
+  [/strawberr|raspberr|blueberr|berries/, "$u chopped peaches"],
+  [/mango/, "$u papaya"],
+  [/pineapple/, "$u chopped peaches"],
+  [/watermelon/, "$u honeydew cubes"],
+  [/orange\{s\}/, "grapefruit", .5],
+  [/^(cup\{s\} )?(cold )?water$/, "$u coconut water", 1, r => r.cat==="drinks"],
+  [/cornstarch/, "$u arrowroot"],
+  [/baking powder/, "$u baking soda plus ½ tsp lemon juice per tsp", .25],
+  [/olive oil/, "$u canola oil"],
+  [/balsamic/, "$u red wine vinegar"]
+);
+function swaps(r, n){
+  if(r.swaps) return r.swaps.map(([i,to]) => `${ingredient(r.ing[i], n/r.serves)} → ${ingredient([r.ing[i][0], to], n/r.serves)}`);
+  const out = [], uses = {}, used = new Set();
+  // First one swap for each ingredient, then second choices until there are six.
+  for(const limit of [1,2]) for(const [k,[find, to, per=1, only]] of SWAPS.entries()){
+    if(out.length===6) break;
+    if(used.has(k) || (only && !only(r))) continue;
+    const x = r.ing.findIndex((g,i) => g[0] && (uses[i]||0)<limit && find.test(g[1]));
+    if(x<0) continue;
+    const [amount,text] = r.ing[x], unit = text.match(/^(cup\{s\}|tbsp|tsp|oz|lb|ml|g)(?= )/)?.[1];
+    if(to.startsWith("$u") && !unit && !/^\$u (extra|chickpeas)/.test(to)) continue;
+    used.add(k); uses[x] = (uses[x]||0)+1;
+    const v = amount*n/r.serves;
+    // The original is shown without its preparation notes.
+    out.push(`${ingredient([amount, text.split(/, | \(about/)[0]], n/r.serves)} → ${ingredient([v*per, to.replace("$u", unit||"")], 1)}`);
+  }
+  return out;
+}
+// Estimated nutrition. Typical values per 100 g: [ingredient, calories, protein g, fiber g, sugar g, grams in a cup, grams in one piece].
+// The first match wins, so specific names come before general ones.
+const NUTRITION = [
+  ["egg white",52,11,0,.7,243,33],["eggplant",25,1,3,3.5,82,500],["egg(?!plant)",143,12.6,0,.4,243,50],
+  ["peanut butter",590,25,6,9,258,16],["almond butter|sunflower seed butter",610,21,10,4,250,16],["tahini",595,17,9,.5,240,15],
+  ["granola",450,10,7,20,120,0],
+  ["almond milk",15,.6,.3,0,240,0],["soy milk|milk or fortified",45,3.3,.5,2,243,0],["buttermilk",40,3.3,0,5,245,0],["coconut sugar",375,1,0,75,180,0],
+  ["cottage cheese",90,11,0,3.4,225,0],["ricotta",150,9,0,3,250,0],["mozzarella balls",280,22,0,1,170,12],["parmesan",420,36,0,.9,90,0],["feta",265,14,0,4,150,0],["mozzarella",290,22,0,1,115,28],["cheddar|cheese",400,25,0,.5,113,28],
+  ["greek yogurt",73,10,0,3.6,245,0],["yogurt",61,3.5,0,4.7,245,0],["kefir",55,3.5,0,4.6,243,0],["cream",340,2,0,3,240,0],["milk",61,3.2,0,5,244,0],
+  ["butternut",45,1,2,2.2,140,900],["butter(?!milk)",717,.9,0,0,227,14],["sesame oil|olive oil|vegetable oil|\\boil\\b",884,0,0,0,216,14],
+  ["sugar snap",42,2.8,2.6,4,63,4],["brown sugar|white sugar|caster sugar|\\bsugar\\b",387,0,0,98,200,4],["honey",304,.3,.2,82,339,21],["maple syrup",260,0,0,60,315,20],["jam",250,.4,1,49,320,20],
+  ["dark chocolate chips|chocolate chips|dark chocolate",500,5,7,50,170,28],["cocoa",228,20,33,2,86,0],["baking (powder|soda)|salt|instant yeast",0,0,0,0,0,0],["nutritional yeast",390,50,25,0,60,0],
+  ["rye flour",325,10,15,1,102,0],["chickpea flour",387,22,11,11,92,0],["whole wheat flour",340,13,11,.4,120,0],["flour",364,10,2.7,.3,125,0],["cornmeal",362,8,7,.6,138,0],["cornstarch",380,0,1,0,128,0],["breadcrumbs",395,13,4.5,6,108,0],
+  ["rolled oats",380,13,10,1,90,0],["cooked (brown |sushi |)rice",125,2.7,1,0,175,0],["cooked quinoa",120,4.4,2.8,.9,185,0],["quinoa",368,14,7,0,170,0],["barley",352,10,16,.8,200,0],["white rice",365,7,1.3,.1,185,0],["brown rice",367,7.5,3.5,.9,185,0],
+  ["whole wheat pasta",350,14,9,3,100,0],["soba",336,14,3,1,100,0],["spaghetti|pasta|orzo",371,13,3,2.7,105,0],
+  ["tortillas",218,6,6,1,0,26],["large flour tortilla|wrap",300,9,5,3,0,62],["filo",300,7,2,0,0,19],["rice paper",330,3,1,0,0,10],["baguette",270,10,6,4,0,110],["bun(?!ch)",265,10,6,5,0,60],["bread(?!crumb)",250,11,6,5,0,40],["nori",35,6,.3,.5,0,3],
+  ["chicken broth",15,2,0,.5,240,0],["broth",7,.3,0,1,240,0],["cooked chicken",165,31,0,0,140,0],["chicken thigh",180,20,0,0,0,130],["chicken breast",120,23,0,0,140,200],["turkey breast",105,22,0,1,140,28],["ground turkey",150,19,0,0,0,0],["lean beef",150,22,0,0,0,0],["pork",120,21,0,0,0,0],
+  ["salmon fillet",200,20,0,0,0,150],["salmon",140,21,0,0,150,0],["tuna",116,26,0,0,150,0],["\\bcod\\b",82,18,0,0,0,0],["shrimp",85,20,0,0,0,0],["tofu",130,14,1.5,.6,250,0],
+  ["chickpeas",164,9,8,5,164,0],["black beans",132,9,9,.3,172,0],["white beans",140,9,6,.3,180,0],["red lentils",358,24,11,2,192,0],["edamame in pods",65,6,3,1,160,0],["edamame",121,12,5,2,155,0],
+  ["ground almonds|almonds",579,21,12.5,4,120,1],["walnut halves",654,15,7,2.6,100,4],["walnuts",654,15,7,2.6,115,0],["pecans",690,9,10,4,110,0],["pine nuts",673,14,4,4,135,0],
+  ["pumpkin seeds",559,30,6,1.4,129,0],["sunflower seeds",584,21,9,2.6,140,0],["chia seeds",486,17,34,0,170,0],["flaxseed",534,18,27,1.5,150,0],["sesame seeds",573,18,12,.3,144,0],["caraway|mixed seeds",500,18,20,1,150,0],
+  ["sweet potato(es|\\{es\\})? |sweet potato\\{",86,1.6,3,4.2,200,130],["mashed sweet potato",90,2,3,6,250,0],["sweet potato",86,1.6,3,4.2,200,130],["pumpkin purée",34,1,3,3.3,245,0],["acorn squash",40,.8,1.5,0,0,430],["potatoes",77,2,2,.8,150,150],
+  ["tomato sauce",35,1.5,1.5,5,245,0],["cherry tomatoes",18,.9,1.2,2.6,150,17],["tomatoes, |\\) (crushed |diced |)tomatoes",32,1.6,1.9,4,245,0],["tomato",18,.9,1.2,2.6,180,120],
+  ["(?<!peas and )carrot",41,.9,2.8,4.7,120,61],["celery",16,.7,1.6,1.3,100,40],["cucumber",15,.7,.5,1.7,120,250],["zucchini",17,1.2,1,2.5,124,200],["(bell |red )?pepper(\\{s\\}| sticks|s\\b|,)|diced pepper|red pepper|bell pepper",31,1,2,4.2,150,120],
+  ["vegetable sticks|carrot, cucumber",28,1,2,3,120,0],["mixed vegetables|chopped vegetables|sliced vegetables",45,2,3,4,130,0],["peas and carrots",65,3.5,3.5,4,140,0],["green beans",31,1.8,2.7,3.3,110,0],["broccoli",34,2.8,2.6,1.7,90,0],["cabbage",25,1.3,2.5,3.2,90,0],["mushrooms",22,3,1,2,75,0],
+  ["spinach, cooked",23,3,2.2,.4,180,0],["spinach",23,2.9,2.2,.4,30,0],["kale",35,2.9,4,1,67,200],["arugula",25,2.6,1.6,2,20,0],["lettuce",15,1.4,1.3,.8,47,10],["basil leaves",23,3,1.6,.3,24,.5],["basil",23,3,1.6,.3,24,0],["mint leaves",44,3,7,0,25,.2],["cilantro",23,2,3,1,16,0],
+  ["red onion|onion",40,1.1,1.7,4.2,160,110],["garlic clove",149,6,2,1,136,3],["ginger tea|sliced ginger|grated ginger",80,1.8,2,1.7,96,0],["beet purée|cooked beet|beet",43,1.6,2.8,6.8,245,100],["corn\\b",86,3.3,2,6,145,0],
+  ["avocado",160,2,6.7,.7,150,150],["banana",89,1.1,2.6,12,225,118],["\\bapple",52,.3,2.4,10,125,180],["lemon juice|lime juice",22,.4,.3,2.5,244,0],["lemon\\{s\\}, zested|orange\\{s\\}, zested",47,1,2.4,9,100,10],["lemon",22,.4,.3,2.5,244,48],["lime",25,.4,.3,1.7,244,35],["orange",47,.9,2.4,9,180,130],
+  ["watermelon",30,.6,.4,6,152,0],["strawberr",32,.7,2,4.9,150,0],["raspberr",52,1.2,6.5,4.4,123,0],["blueberr",57,.7,2.4,10,148,0],["mixed berries|(?<!cran)berries",45,.8,3,7,145,0],["mango",60,.8,1.6,14,165,200],["peach",39,.9,1.5,8,155,150],["pineapple",50,.5,1.4,10,165,0],["kiwi",61,1.1,3,9,180,75],["grapes",69,.7,.9,15,150,0],
+  ["dried cranberries",308,.2,5,65,120,0],["raisins",299,3,4,59,145,0],["dates",282,2.5,8,63,150,9],["date",282,2.5,8,63,150,9],
+  ["hummus",166,8,6,.3,245,0],["pesto",460,5,2,1,250,0],["mustard",66,4,3,1,250,0],["soy sauce",53,8,.8,.4,255,0],["vinegar",40,0,0,8,255,0],
+  ["cherry juice",60,.3,0,14,240,0],["pomegranate juice",54,.2,.1,13,250,0],["kombucha",17,0,0,3,240,0],["coffee",0,0,0,0,85,0],["tea bag",0,0,0,0,0,0],["matcha",264,29,38,0,100,0],["water",0,0,0,0,240,0],["orzo",371,13,3,2.7,170,0],
+  ["cinnamon stick|cardamom pod|rosemary sprig",0,0,0,0,0,0],["cinnamon|cumin|paprika|turmeric|chili|curry|oregano|thyme|sage|dill|vanilla|pumpkin spice|spice|garlic powder",280,10,30,3,100,0]
+];
+// Strained or steeped recipes leave most of the solids behind.
+const KEPT = {almondmilk:.2, oatmilk:.4, horchata:.3, citruswater:.15, orangecarrotwater:.15, coldbrewtea:.15};
+function grams(amount, text, row){
+  const [,,,,,cup,piece] = row;
+  const listed = text.match(/\((\d+) g\)/); if(listed) return +listed[1];
+  const range = text.match(/^–(\d+)/); if(range) return (amount + +range[1]) / 2 * 12;
+  const can = text.match(/^can\{s\} \((\d+) oz\)/);
+  if(can) return amount*can[1]*28.35*(/beans|chickpeas/.test(text) ? .6 : /tuna|salmon/.test(text) ? .8 : 1);
+  const unit = text.match(/^(cup\{s\}|tbsp|tsp|oz|lb|g|ml) /)?.[1];
+  const each = {"cup{s}":cup, tbsp:cup/16, tsp:cup/48, oz:28.35, lb:454, g:1, ml:1}[unit];
+  return amount * (each ?? piece);
+}
+const nutrientRow = text => NUTRITION.find(row => new RegExp("(?:"+row[0]+")","i").test(text));
+function nutrition(r){
+  const sum = [0,0,0,0];
+  for(const [amount,text] of r.ing){
+    const row = amount && nutrientRow(text); if(!row) continue;
+    const g = grams(amount,text,row) * (KEPT[r.id] ?? 1);
+    for(let i=0;i<4;i++) sum[i] += row[i+1]*g/100;
+  }
+  return sum.map(v => Math.round(v/r.serves));
+}
+function facts(r){
+  const [kcal,protein,fiber,sugar] = nutrition(r), one = r.unit.replace(/(?<=glass|sandwich)es$|s$/,"");
+  return `<div class="facts"><h3>Nutrition facts</h3><p class="people">Estimated per ${one}. Extras listed without an amount are not counted.</p>
+  <dl><div><dt>Calories</dt><dd>${kcal}</dd></div><div><dt>Protein</dt><dd>${protein} g</dd></div><div><dt>Fiber</dt><dd>${fiber} g</dd></div><div><dt>Sugar</dt><dd>${sugar} g</dd></div></dl></div>`;
+}
+// What each recipe goes well with: another recipe's id (shown as a link) or, starting with "=", a food that isn't in the app.
+const PAIRS = {
+  yogurtbark:"hibiscus", edamame:"seaweedrice", applebites:"goldenmilk", hummus:"pitabread", trailmix:"greensmoothie", kale:"turkeysandwich", summerrolls:"gingertea",
+  salmon:"=brown rice", lentilsoup:"yogurtbread", quinoabowl:"guac", chickenwrap:"fruitskewers", tofustirfry:"edamame", shakshuka:"pitabread", turkeypeppers:"=a green salad",
+  oatmuffins:"kefirsmoothie", eggcups:"carrotginger", oatbars:"chaitea", yogurtbread:"chickpeacurry", carrotcake:"gingertea", seedbread:"minestrone", souffle:"=a tomato salad",
+  greensmoothie:"eggcups", kefirsmoothie:"granola", citruswater:"greeksalad", goldenmilk:"almondcake", hibiscus:"meringues", almondmilk:"granola", oatlatte:"applebites",
+  cucumberbites:"sparklingberry", avotoast:"eggsnack", energyballs:"cocoabanana", caprese:"socca", sweetpotatofries:"chickensandwich", guac:"codtacos", whitebeandip:"flaxcrackers",
+  cottagebowl:"almondmilk", roastbeets:"whitebeandip", fruitskewers:"yogurtbark", eggsnack:"avotoast", seaweedrice:"edamame", zucchinifritters:"mintlassi", chiapudding:"mangolassi",
+  roastpumpkin:"sweetpotatochili", celeryboats:"oatlatte", shrimpcups:"watermelonmint", socca:"hummus", stuffeddates:"chaitea", spanakopita:"greeksalad",
+  chickensoup:"seedbread", greeksalad:"spanakopita", sweetpotatochili:"cornbread", shrimpzoodles:"citruswater", minestrone:"ryebread", beefbroccoli:"=jasmine rice", codtacos:"watermelonmint",
+  mushroomrisotto:"sparklingberry", chickpeacurry:"yogurtbread", turkeymeatballs:"=whole wheat spaghetti", buddhabowl:"kombuchafizz", tunasalad:"seedbread", pestopasta:"caprese",
+  eggfriedquinoa:"edamame", porkapple:"sweetpotatofries", sobasalad:"gingertea", eggplantbake:"=garlic bread", lemonorzo:"orangecarrotwater", stuffedsquash:"tartcherry", veggieomelet:"avotoast",
+  zucchinimuffins:"cottagebowl", blueberryoatcups:"peanutshake", pumpkinbread:"chaitea", yogurtcake:"coldbrewtea", flaxcrackers:"hummus", sweetpotatobrownies:"oatmilk",
+  ryebread:"lentilsoup", applecrisp:"goldenmilk", spinachquiche:"tomatojuice", pitabread:"hummus", bananacookies:"oatmilk", date_bars:"coldbrewtea", cornbread:"sweetpotatochili",
+  scones:"=clotted cream and jam", granola:"yogurtbark", meringues:"hibiscus", beetcake:"cocoabanana", pizzadough:"caprese", cheesecakecups:"sparklingberry", almondcake:"coldbrewtea",
+  watermelonmint:"shrimpcups", carrotginger:"eggcups", cocoabanana:"energyballs", matchalatte:"almondcake", gingertea:"summerrolls", mintlassi:"chickpeacurry", mangolassi:"chickpeacurry",
+  beetberry:"granola", pineapplegreen:"oatmuffins", sparklingberry:"cheesecakecups", orangecarrotwater:"lemonorzo", chaitea:"pumpkinbread", tartcherry:"trailmix", oatmilk:"bananacookies",
+  tomatojuice:"spinachquiche", kiwispinach:"blueberryoatcups", peanutshake:"oatmuffins", kombuchafizz:"buddhabowl", horchata:"codtacos", coldbrewtea:"yogurtcake",
+  turkeysandwich:"minestrone", chickpeasandwich:"tomatojuice", eggsandwich:"citruswater", tunamelt:"=tomato soup", capresesandwich:"minestrone", hummussandwich:"lentilsoup",
+  salmonsandwich:"citruswater", chickensandwich:"sweetpotatofries"
+};
+// Breakfasts. After each recipe: what it contains (same letters as HAS), its breakfast labels (W sweet, Y savory, K make ahead, C no cooking) and its pairing.
+const BREAKFASTS = [
+// The user's own recipe; only the alternatives they gave are shown.
+[Object.assign(R("fruityyogurtbowl","breakfast","Fruity Yogurt Bowl","Creamy and fruity",10,1,"servings","Easy","Calcium",
+[[1.5,"cup{s} plain yogurt"],[.333,"cup{s} granola"],[4,"–6 strawberries, blueberries or blackberries, cut into quarters"],[1,"tbsp honey"],[.5,"tsp cinnamon"],[.5,"tsp sugar"]],
+["Add the yogurt, granola and strawberries to a bowl and mix so that they are nearly fully covered in yogurt.","Add the honey, cinnamon and sugar over the yogurt.","Mix the honey, cinnamon and sugar into the yogurt, making sure there are no clumps."],
+"Use a slightly bigger bowl than you expect to need, to prevent spilling while mixing."),{swaps:[[4,"tsp nutmeg"],[0,"cup{s} Greek yogurt"]]}),"dgnh","WC","matchalatte"],
+[R("overnightoats","breakfast","Berry overnight oats","Ready when you wake",245,2,"servings","Easy","Fiber",
+[[1,"cup{s} rolled oats"],[1,"cup{s} milk"],[.5,"cup{s} plain Greek yogurt"],[1,"tbsp chia seeds"],[1,"tbsp honey"],[1,"cup{s} mixed berries"]],
+["Put the oats and chia seeds in a bowl or two jars.","Pour in the milk and stir well so no dry oats stay at the bottom.","Stir in the yogurt and honey.","Wait 5 minutes and stir again to break up chia clumps.","Cover and chill at least 4 hours or overnight.","In the morning, stir and add a splash of milk if very thick.","Top with the berries."],
+"Make up to three days ahead and add berries as you eat."),"gdh","WKC","gingertea"],
+[R("yogurtparfait","breakfast","Crunchy yogurt parfait","Layers in a glass",5,2,"servings","Easy","Calcium",
+[[2,"cup{s} plain Greek yogurt"],[.5,"cup{s} rolled oats"],[2,"tbsp almonds, chopped"],[1,"cup{s} strawberries"],[1,"tbsp honey"]],
+["Wash, hull and slice the strawberries.","Toast the oats and almonds in a dry pan for 3 minutes, stirring, then cool.","Spoon a layer of yogurt into each glass.","Add a layer of strawberries, then oats and almonds.","Repeat the layers.","Drizzle the honey on top and eat while crunchy."],
+"Keep the oats separate if packing it to go."),"dgnh","W","matchalatte"],
+[R("spinachscramble","breakfast","Spinach feta scramble","Soft and savory",10,2,"servings","Easy","Protein",
+[[4,"egg{s}"],[2,"cup{s} spinach"],[.25,"cup{s} crumbled feta"],[1,"tsp olive oil"],[0,"Salt and pepper"]],
+["Beat the eggs with a pinch of salt until evenly yellow.","Warm the oil in a nonstick pan over medium-low heat.","Add the spinach and stir 1 minute until wilted.","Pour in the eggs and wait until the edges begin to set.","Push gently from the edges to the middle with a spatula, making soft curds.","While still slightly glossy, take off the heat and fold in the feta.","Season with pepper and serve."],
+"Take the eggs off early; they keep cooking."),"ed","Y","carrotginger"],
+[R("beantoast","breakfast","Smashed bean and tomato toast","Hearty and quick",10,2,"servings","Easy","Plant protein",
+[[2,"slice{s} whole grain bread"],[1,"can{s} (15 oz) white beans, drained"],[1,"tbsp olive oil"],[1,"tsp lemon juice"],[1,"tomato{es}, sliced"],[0,"Salt and pepper"]],
+["Drain and rinse the beans.","Warm them with half the oil in a small pan for 3 minutes.","Meanwhile, toast the bread.","Off the heat, add the lemon juice, salt and pepper and mash roughly with a fork.","Spread the beans over the toast.","Lay the tomato slices on top.","Drizzle with the remaining oil and serve."],
+"A pinch of chili flakes wakes it up."),"gy","Y","citruswater"],
+[R("quinoaporridge","breakfast","Cinnamon quinoa porridge","Warm and nutty",25,2,"servings","Easy","Iron",
+[[.5,"cup{s} quinoa"],[1.5,"cup{s} soy milk"],[1,"tsp cinnamon"],[1,"tbsp maple syrup"],[1,"banana{s}"],[2,"tbsp walnuts"]],
+["Rinse the quinoa well in a fine sieve.","Put it in a small pot with the soy milk and cinnamon.","Bring to a gentle boil, watching so it doesn't spill over.","Lower the heat, cover partly and simmer 18 minutes, stirring now and then.","While it cooks, chop the walnuts and slice the banana.","Stir in the maple syrup.","Divide between bowls and top with banana and walnuts."],
+"Add a splash of milk when reheating."),"yn","WK","oatlatte"],
+[R("bananapancakes","breakfast","Banana oat pancakes","Fluffy with no flour",20,2,"servings","Medium","Potassium",
+[[1,"cup{s} rolled oats"],[1,"banana{s}"],[2,"egg{s}"],[1,"tsp baking powder"],[1,"tsp olive oil"],[1,"cup{s} blueberries"]],
+["Blend the oats alone until they look like flour.","Add the banana and eggs and blend until smooth.","Add the baking powder and pulse once or twice.","Let the batter rest 5 minutes to thicken.","Heat a nonstick pan over medium-low and brush lightly with oil.","Pour in small rounds and cook about 2 minutes, until bubbles appear.","Flip and cook 1 to 2 minutes more.","Stack and top with blueberries."],
+"Small pancakes are much easier to flip."),"edg","W","kefirsmoothie"],
+[R("tofuscramble","breakfast","Turmeric tofu scramble","Golden and filling",20,2,"servings","Easy","Plant protein",
+[[14,"oz firm tofu"],[1,"bell pepper{s}, diced"],[2,"cup{s} spinach"],[.5,"tsp turmeric"],[1,"tbsp olive oil"],[0,"Salt and pepper"]],
+["Wrap the tofu in a towel and press for 5 minutes.","Meanwhile, dice the pepper.","Heat the oil in a pan over medium heat.","Cook the pepper 4 minutes until it starts to soften.","Crumble in the tofu with your hands, leaving some larger pieces.","Sprinkle over the turmeric and salt and stir until evenly yellow.","Cook 6 minutes, stirring now and then, until lightly browned.","Stir in the spinach until wilted and serve."],
+"A little black salt gives an eggy flavor."),"y","Y","pineapplegreen"],
+[R("breakfastburrito","breakfast","Black bean breakfast burrito","Wrap and go",20,2,"servings","Medium","Fiber",
+[[2,"whole wheat wrap{s}"],[3,"egg{s}"],[1,"cup{s} black beans"],[.5,"avocado{s}"],[1,"tomato{es}, diced"],[1,"tsp olive oil"]],
+["Drain and rinse the beans and dice the tomato.","Warm the beans in a small pan with a splash of water.","Beat the eggs with a pinch of salt.","Heat the oil in a second pan and scramble the eggs gently until just set.","Warm the wraps for a few seconds so they fold easily.","Slice the avocado.","Fill each wrap with beans, eggs, tomato and avocado.","Fold in the sides, roll tightly and cut in half."],
+"Wrap in foil to eat on the move."),"egy","Y","watermelonmint"],
+[R("sweetpotatohash","breakfast","Sweet potato egg hash","A one-pan morning",35,2,"servings","Medium","Vitamin A",
+[[2,"sweet potato{es}, cubed"],[1,"onion{s}, chopped"],[1,"bell pepper{s}, diced"],[1,"tbsp olive oil"],[2,"egg{s}"],[.5,"tsp paprika"]],
+["Cut the sweet potatoes into small, even cubes so they cook quickly.","Heat the oil in a wide pan with a lid over medium heat.","Add the sweet potatoes, cover and cook 10 minutes, stirring twice.","Add the onion, pepper and paprika.","Cook uncovered for 8 minutes, until the potatoes are tender and browned.","Make two hollows and crack an egg into each.","Cover and cook 4 to 6 minutes, until the whites are set.","Season and serve from the pan."],
+"Microwave the cubes for 3 minutes to save time."),"e","Y","orangecarrotwater"],
+[R("cottagetoast","breakfast","Cottage cheese cucumber toast","Cool and fresh",5,1,"servings","Easy","Protein",
+[[1,"slice{s} whole grain bread"],[.5,"cup{s} cottage cheese"],[.5,"cucumber{s}, sliced"],[1,"tsp sesame seeds"],[0,"Salt and pepper"]],
+["Toast the bread until firm.","While it toasts, slice the cucumber thinly and pat it dry.","Spread the cottage cheese to the edges of the toast.","Overlap the cucumber slices on top.","Sprinkle with sesame seeds, salt and pepper and eat right away."],
+"Fresh dill is lovely here."),"dgyz","Y","gingertea"],
+[R("smoothiebowl","breakfast","Berry smoothie bowl","Thick and spoonable",10,1,"servings","Easy","Vitamin C",
+[[1,"cup{s} frozen mixed berries"],[1,"banana{s}"],[.5,"cup{s} plain Greek yogurt"],[.25,"cup{s} milk"],[1,"tbsp pumpkin seeds"]],
+["Peel the banana and break it into pieces.","Put the milk and yogurt in the blender first.","Add the banana, then the frozen berries.","Blend on low, pushing the fruit down as needed, until thick like soft ice cream.","Do not add more milk unless the blender stalls.","Scoop into a chilled bowl.","Scatter the pumpkin seeds on top and eat at once."],
+"Frozen banana makes it even thicker."),"d","WC","cottagetoast"],
+[R("pbbananatoast","breakfast","Peanut butter banana toast","Three-minute classic",5,1,"servings","Easy","Healthy fats",
+[[1,"slice{s} whole grain bread"],[1,"tbsp peanut butter"],[1,"banana{s}"],[1,"tsp chia seeds"],[0,"Cinnamon"]],
+["Toast the bread until golden.","While it toasts, peel and slice the banana.","Spread the peanut butter on the warm toast so it softens.","Lay the banana slices on top.","Sprinkle with chia seeds and cinnamon and serve."],
+"Stir natural peanut butter before spooning it out."),"gny","W","cocoabanana"],
+[R("applepieoats","breakfast","Apple pie oatmeal","Tastes like dessert",15,2,"servings","Easy","Whole grains",
+[[1,"cup{s} rolled oats"],[2,"cup{s} water"],[1,"apple{s}, diced"],[1,"tsp cinnamon"],[1,"tbsp maple syrup"],[2,"tbsp pecans"]],
+["Dice the apple, leaving the skin on.","Put the apple and cinnamon in a pot with a splash of the water and cook 3 minutes.","Pour in the rest of the water and bring to a boil.","Stir in the oats and lower the heat.","Simmer 5 to 7 minutes, stirring often, until thick and creamy.","Meanwhile, chop the pecans.","Stir in the maple syrup and top with pecans."],
+"Cook with milk for a creamier bowl."),"gn","W","chaitea"],
+[R("veggiefrittata","breakfast","Garden vegetable frittata","Slice and share",35,4,"servings","Medium","Choline",
+[[8,"egg{s}"],[.25,"cup{s} milk"],[1,"zucchini, diced"],[1,"bell pepper{s}, diced"],[1,"onion{s}, chopped"],[1,"tbsp olive oil"],[.25,"cup{s} grated parmesan"]],
+["Heat the oven to 375°F (190°C).","Chop the zucchini, pepper and onion into small pieces.","Heat the oil in an ovenproof skillet over medium heat.","Cook the onion 3 minutes, then add the pepper and zucchini for 5 minutes more.","Meanwhile, whisk the eggs, milk, salt and pepper.","Pour the eggs over the vegetables and cook 2 minutes without stirring.","Scatter the parmesan on top.","Bake 12 to 15 minutes, until the center is set.","Rest 5 minutes and cut into wedges."],
+"Leftovers keep in the fridge for three days."),"ed","YK","tomatojuice"],
+[R("salmontoast","breakfast","Smoked salmon rye toast","Bright and savory",5,2,"servings","Easy","Omega-3",
+[[2,"slice{s} rye bread"],[4,"oz smoked salmon"],[3,"tbsp plain Greek yogurt"],[.5,"cucumber{s}, sliced"],[1,"tsp lemon juice"],[0,"Dill and pepper"]],
+["Toast the rye bread.","Stir the yogurt with the lemon juice, dill and pepper.","Slice the cucumber thinly.","Spread the yogurt over the toast.","Add the cucumber, then fold the salmon on top.","Finish with more dill and serve."],
+"Smoked salmon is salty, so skip added salt."),"fdgy","YC","carrotginger"],
+[R("mangochiaparfait","breakfast","Mango chia breakfast jars","Sunny and make-ahead",250,2,"servings","Easy","Omega-3",
+[[.25,"cup{s} chia seeds"],[1,"cup{s} soy milk"],[1,"tsp maple syrup"],[1,"cup{s} mango chunks"]],
+["Pour the soy milk into a bowl and stir in the maple syrup.","Whisk while sprinkling in the chia seeds.","Wait 10 minutes and whisk again to break up clumps.","Cover and chill at least 4 hours.","Chop or mash the mango.","Layer pudding and mango in two jars and keep chilled."],
+"Keeps well for three days."),"y","WKC","gingertea"],
+[R("breakfasttacos","breakfast","Egg and avocado breakfast tacos","Zesty start",15,2,"servings","Easy","Healthy fats",
+[[4,"corn tortillas"],[4,"egg{s}"],[1,"avocado{s}"],[1,"tomato{es}, diced"],[1,"lime{s}, juiced"],[1,"tsp olive oil"]],
+["Dice the tomato and juice the lime.","Mash the avocado with half the lime juice and a pinch of salt.","Toss the tomato with the remaining juice.","Beat the eggs and scramble them gently in the oil until just set.","Warm the tortillas in a dry pan, about 30 seconds per side.","Spread each with avocado, add egg and top with tomato."],
+"Keep tortillas warm in a clean towel."),"e","Y","watermelonmint"],
+[R("ricottatoast","breakfast","Ricotta strawberry toast","Creamy and sweet",5,2,"servings","Easy","Calcium",
+[[2,"slice{s} whole grain bread"],[.5,"cup{s} ricotta"],[1,"cup{s} strawberries"],[1,"tsp honey"]],
+["Wash, hull and slice the strawberries.","Toast the bread until golden.","Stir the ricotta to loosen it.","Spread it thickly over the warm toast.","Arrange the strawberries on top.","Drizzle with honey and serve."],
+"A little lemon zest brightens the ricotta."),"dgyh","W","matchalatte"],
+[R("bakedoatmeal","breakfast","Blueberry baked oatmeal","Warm squares for the week",45,6,"servings","Easy","Fiber",
+[[2,"cup{s} rolled oats"],[1,"tsp baking powder"],[1,"tsp cinnamon"],[1.5,"cup{s} milk"],[1,"egg{s}"],[.25,"cup{s} maple syrup"],[1.5,"cup{s} blueberries"]],
+["Heat the oven to 375°F (190°C) and grease a square baking dish.","Spread the oats in the dish and mix in the baking powder and cinnamon.","Scatter most of the blueberries over the oats.","In a jug, whisk the egg, then add the milk and maple syrup.","Pour evenly over the oats and tap the dish so it soaks through.","Top with the remaining berries.","Bake 35 minutes, until golden and set in the middle.","Rest 5 minutes before cutting."],
+"Reheat squares with a splash of milk."),"edg","WK","oatlatte"],
+[R("mushroomtoast","breakfast","Garlic mushroom toast","Deep and savory",15,2,"servings","Easy","B vitamins",
+[[2,"slice{s} whole grain bread"],[3,"cup{s} mushrooms, sliced"],[1,"garlic clove{s}, sliced"],[1,"tbsp olive oil"],[1,"cup{s} spinach"],[0,"Salt, pepper and thyme"]],
+["Slice the mushrooms and garlic.","Heat the oil in a wide pan over medium-high heat.","Add the mushrooms in one layer and leave 3 minutes to brown.","Stir and cook 3 minutes more.","Lower the heat, add the garlic and thyme and stir 1 minute.","Add the spinach until wilted and season.","While it finishes, toast the bread.","Pile the mushrooms on the toast and serve."],
+"Salt at the end so the mushrooms brown."),"gy","Y","orangecarrotwater"]
+];
+for(const [r,h,labels,pair] of BREAKFASTS){ RECIPES.push(r); FITS[r.id] = fitsFrom(h) + labels; PAIRS[r.id] = pair; }
+
+function pairing(r){
+  const p = PAIRS[r.id]; if(!p) return "";
+  const other = RECIPES.find(x => x.id===p);
+  return `<p class="pair">Tastes fantastic with ${other ? `<a href="#${other.id}">${other.name}</a>` : p.slice(1)}</p>`;
+}
+function recipe(r){
+  const n = servings[r.id] || r.serves, done = checked[r.id] ||= {};
+  const step = r.serves >= 8 ? Math.round(r.serves/2) : 1;
+  const unit = n===1 ? r.unit.replace(/(?<=glass|sandwich)es$|s$/,"") : r.unit;
+  const serves = `Serves ${n} ${n===1?"person":"people"}`;
+  const line = html => `<li><div>${html}</div></li>`;
+  app.innerHTML = `<a class="back" href="#${r.cat}">← ${CATS[r.cat].name}</a>
+  <div class="${r.cat}"><div class="banner"><h1>${r.name}</h1><p>${r.note} · ${time(r.mins)}</p>${tags(r)}${pairing(r)}</div></div>
+  <div class="save-row">${saveBox(r)}</div>
+  <div class="servings"><button id="less" aria-label="Make less" ${n<=step?"disabled":""}>−</button><output>${n} ${unit}<span class="people">${serves}</span></output><button id="more" aria-label="Make more" ${n>=r.serves*4?"disabled":""}>+</button></div>
+  <h2>Ingredients</h2><ul class="checks">${r.ing.map((i,x)=>line(`<span>${ingredient(i,n/r.serves)}</span>`)).join("")}</ul>
+  <h2>Steps</h2><ol class="checks">${r.steps.map((s,x)=>line(`<b class="num">${x+1}</b><span>${s}</span>`)).join("")}</ol>
+  ${r.tip ? `<p class="tip"><strong>Tip:</strong> ${r.tip}</p>` : ""}
+  <div class="alts"><h3>Alternatives:</h3><p class="people">Labels such as (vegan) describe the swap, not the whole recipe.</p><ul>${swaps(r,n).map(s=>`<li>${s}</li>`).join("")}</ul></div>
+  ${facts(r)}`;
+  for(const [id,d] of [["less",-step],["more",step]]) document.getElementById(id).onclick = () => {
+    servings[r.id] = n+d; recipe(r); document.getElementById(id).focus();
+  };
+}
+function route(){
+  const h = location.hash.slice(1);
+  const r = RECIPES.find(r=>r.id===h);
+  if(r) recipe(r); else if(Object.hasOwn(CATS,h)) category(h); else if(h==="saved") savedPage(); else home();
+}
+const store = () => { try { localStorage.setItem("savedRecipes", JSON.stringify([...saved])); } catch {} };
+app.addEventListener("change", e => {
+  const id = e.target.dataset.save; if(!id) return;
+  e.target.checked ? saved.add(id) : saved.delete(id);
+  store();
+});
+app.addEventListener("click", e => {
+  const id = e.target.dataset.remove; if(!id) return;
+  saved.delete(id); store(); savedPage();
+});
+addEventListener("hashchange", () => { openMenu = ""; route(); scrollTo(0,0); });
+window.claude?.hot?.snapshot(() => ({query,servings,checked,filters,sorting}));
+const start = d => { query = d?.query || ""; servings = d?.servings || {}; checked = d?.checked || {}; Object.assign(filters, d?.filters); Object.assign(sorting, d?.sorting); route(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
